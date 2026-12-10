@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ToolNest - Free Online PDF, Image and File Tools</title>
+<meta name="description" content="ToolNest: free online PDF tools, image tools, converters, calculators and more. Merge, split, compress PDF, convert images, QR codes and temp mail. Files are processed in your browser.">
+<style>
+:root{--ink:#0e1330;--muted:#5b6485;--bg:#f6f7fc;--card:#fff;--line:#e6e9f5;--p:#5b4bff;--p2:#8a5cff;--shadow:0 10px 30px rgba(31,36,90,.08);--r:16px}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1160px;margin:0 auto;padding:0 20px}
+/* header */
+.top{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.82);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;justify-content:space-between;height:66px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.25rem;letter-spacing:-.02em}
+.logo i{display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:linear-gradient(135deg,var(--p),var(--p2));color:#fff;font-style:normal;font-size:1.1rem}
+.links{display:flex;gap:6px}
+.links a{padding:8px 14px;border-radius:999px;font-weight:600;font-size:.93rem;color:var(--muted);cursor:pointer}
+.links a:hover{background:#eef0fb;color:var(--ink)}
+@media(max-width:760px){.links{display:none}}
+/* hero */
+.hero{background:radial-gradient(900px 420px at 85% -10%,rgba(138,92,255,.55),transparent),radial-gradient(700px 400px at 0% 110%,rgba(91,75,255,.45),transparent),linear-gradient(135deg,#0b0f2e,#1b1d58 60%,#2d2399);color:#fff;padding:64px 0 76px;text-align:center}
+.hero h1{font-size:clamp(2rem,5vw,3.4rem);line-height:1.1;margin:0 0 14px;letter-spacing:-.03em}
+.hero h1 span{background:linear-gradient(90deg,#9db2ff,#d3b4ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p.sub{max-width:640px;margin:0 auto 30px;color:#c9cffa;font-size:1.1rem}
+.upl{max-width:640px;margin:0 auto;background:rgba(255,255,255,.08);border:2px dashed rgba(255,255,255,.4);border-radius:20px;padding:34px 20px;cursor:pointer;transition:.2s}
+.upl:hover,.upl.over{background:rgba(255,255,255,.16);border-color:#fff}
+.upl .big{font-size:2.2rem}
+.upl b{display:block;font-size:1.15rem;margin:6px 0 2px}
+.upl small{color:#c9cffa}
+.suggest{max-width:760px;margin:20px auto 0;display:none}
+.suggest.show{display:block}
+.suggest p{margin:0 0 10px;color:#dfe3ff}
+.chip{display:inline-block;margin:4px;padding:9px 16px;border-radius:999px;background:#fff;color:var(--ink);font-weight:600;font-size:.92rem;cursor:pointer;border:0;transition:.15s}
+.chip:hover{transform:translateY(-2px);box-shadow:0 8px 18px rgba(0,0,0,.25)}
+.trust{display:flex;flex-wrap:wrap;gap:10px 26px;justify-content:center;margin-top:30px;color:#c9cffa;font-size:.92rem}
+/* sections */
+section.blk{padding:56px 0}
+.sec-h{text-align:center;margin-bottom:28px}
+.sec-h h2{font-size:clamp(1.5rem,3vw,2.1rem);margin:0 0 8px;letter-spacing:-.02em}
+.sec-h p{margin:0;color:var(--muted)}
+.finder{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:center;margin-bottom:26px}
+.finder input{flex:1 1 260px;max-width:420px;padding:13px 18px;border:1px solid var(--line);border-radius:999px;font-size:1rem;background:#fff;box-shadow:var(--shadow)}
+.cats button{border:1px solid var(--line);background:#fff;padding:9px 16px;border-radius:999px;margin:3px;font-weight:600;cursor:pointer;color:var(--muted);font-size:.9rem}
+.cats button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.cat-t{display:flex;align-items:center;gap:10px;margin:34px 0 14px;font-size:1.25rem;font-weight:800}
+.cat-t small{font-weight:600;color:var(--muted);font-size:.85rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.card{position:relative;display:flex;gap:14px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;transition:.18s;box-shadow:0 2px 6px rgba(31,36,90,.04)}
+a.card:hover{transform:translateY(-3px);box-shadow:var(--shadow);border-color:#cfd3f5}
+.card.soon{opacity:.62;cursor:not-allowed}
+.card .ic{flex:none;width:46px;height:46px;border-radius:13px;display:grid;place-items:center;font-size:1.4rem}
+.c-pdf{background:#ffe9e9}.c-image{background:#e6f2ff}.c-convert{background:#e5f9ec}.c-text{background:#fff3dc}.c-ai{background:#f0e8ff}
+.card b{display:block;font-size:1rem}
+.card span.d{display:block;color:var(--muted);font-size:.86rem;margin-top:2px}
+.badge{position:absolute;top:10px;right:10px;font-size:.68rem;font-weight:700;background:#eef0fb;color:var(--p);padding:3px 8px;border-radius:999px}
+.badge.beta{background:#fff3dc;color:#a15c00}
+/* steps / why */
+.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px}
+.step,.why{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:24px;box-shadow:0 2px 6px rgba(31,36,90,.04)}
+.step .n{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,var(--p),var(--p2));color:#fff;font-weight:800;margin-bottom:12px}
+.why .e{font-size:1.8rem}
+.step h3,.why h3{margin:6px 0}
+.step p,.why p{margin:0;color:var(--muted)}
+details{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 20px;margin:10px auto;max-width:780px}
+summary{cursor:pointer;font-weight:700}
+details p{color:var(--muted);margin:10px 0 0}
+/* tool page */
+.toolpage{padding:30px 20px 60px;max-width:860px}
+.back{display:inline-block;margin-bottom:16px;color:var(--muted);font-weight:600}
+.back:hover{color:var(--p)}
+.thead{display:flex;gap:16px;align-items:center;margin-bottom:22px}
+.thead .ic{width:60px;height:60px;border-radius:17px;display:grid;place-items:center;font-size:1.9rem;flex:none}
+.thead h1{margin:0;font-size:1.7rem;letter-spacing:-.02em}
+.thead p{margin:2px 0 0;color:var(--muted)}
+.toolbox{background:#fff;border:1px solid var(--line);border-radius:20px;padding:26px;box-shadow:var(--shadow)}
+.dropzone{border:2px dashed #c9cdf2;border-radius:16px;background:#fafaff;text-align:center;padding:30px 16px;cursor:pointer;transition:.15s}
+.dropzone:hover,.dropzone.over{background:#f0f0ff;border-color:var(--p)}
+.dropzone .dz-ic{font-size:2rem}
+.dropzone b{display:block}
+.dropzone span{color:var(--muted);font-size:.88rem}
+.fchip{display:inline-block;margin:10px 6px 0 0;padding:6px 12px;background:#eef0fb;border-radius:999px;font-size:.85rem;word-break:break-all}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 16px;margin-top:8px}
+label{display:block;margin-top:14px;font-weight:600;font-size:.9rem}
+input[type=text],input[type=number],input[type=date],input[type=color],select,textarea,input[type=file]{display:block;width:100%;margin-top:6px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font-size:1rem;font-family:inherit;background:#fff;color:var(--ink)}
+input[type=range]{display:block;width:100%;margin-top:10px}
+input[type=color]{height:44px;padding:4px}
+textarea{resize:vertical}
+label.chk{display:flex;align-items:center;gap:8px;font-weight:500}
+.btn{border:0;border-radius:12px;padding:12px 22px;font-size:1rem;font-weight:700;cursor:pointer;background:#eef0fb;color:var(--ink);transition:.15s}
+.btn:hover{filter:brightness(.97)}
+.btn.primary{background:linear-gradient(135deg,var(--p),var(--p2));color:#fff;box-shadow:0 8px 20px rgba(91,75,255,.3)}
+.btn.sm{padding:8px 14px;font-size:.88rem}
+.btn:disabled{opacity:.6;cursor:wait}
+.actions{margin-top:20px;display:flex;gap:10px;flex-wrap:wrap}
+.status{margin-top:12px;color:var(--p);font-weight:600;min-height:1.2em}
+.err{margin-top:14px;padding:12px 14px;background:#ffecec;color:#a11;border-radius:10px}
+.note{margin-top:14px;color:var(--muted);font-size:.85rem}
+.results{margin-top:10px}
+.rrow{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.rrow .rname{flex:1;min-width:0;word-break:break-all}
+.rrow small{display:block;color:var(--muted)}
+.thumb{width:48px;height:48px;border-radius:8px;object-fit:cover;background:#eee}
+.box{margin-top:16px;padding:16px;background:#f3f4ff;border-radius:12px;line-height:1.8}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:600px){.two{grid-template-columns:1fr}}
+canvas.sig{border:1px solid var(--line);border-radius:10px;background:#fff;touch-action:none;width:100%;max-width:340px;height:auto;cursor:crosshair;display:block;margin-top:6px}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
+.mail{padding:12px;border:1px solid var(--line);border-radius:10px;margin-top:8px;cursor:pointer;background:#fff}
+.mail:hover{background:#f7f7ff}
+pre.body{white-space:pre-wrap;word-break:break-word;background:#fafaff;border:1px solid var(--line);border-radius:10px;padding:14px;max-height:360px;overflow:auto}
+.sw{width:56px;height:56px;border-radius:12px;border:1px solid var(--line);display:inline-block;vertical-align:middle;margin-right:10px}
+.related{margin-top:36px}
+.related h3{margin:0 0 12px}
+footer.foot{background:#0b0f2e;color:#aab1e0;padding:40px 0;margin-top:30px;font-size:.9rem}
+footer.foot b{color:#fff}
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(30px);background:#0e1330;color:#fff;padding:12px 20px;border-radius:12px;opacity:0;pointer-events:none;transition:.25s;z-index:99}
+#toast.on{opacity:1;transform:translateX(-50%)}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap bar">
+  <a class="logo" href="#/"><i>✦</i>ToolNest</a>
+  <nav class="links">
+    <a data-go="pdf">PDF Tools</a><a data-go="image">Image Tools</a><a data-go="convert">Converters</a><a data-go="text">Utilities</a><a data-go="ai">AI Tools</a>
+  </nav>
+</div></header>
+
+<div id="app"></div>
+
+<footer class="foot"><div class="wrap">
+  <b>ToolNest</b> - Free online tools. Zyada tar tools aapke browser me hi chalte hain, aapki files server par upload nahi hoti.<br>
+  <span>ToolNest ek independent service hai aur kisi bhi company ya sarkari sanstha se juda nahi hai. Copyrighted ya doosron ki files sirf wahi use karein jinka aapko haq ho.</span>
+</div></footer>
+<div id="toast"></div>
+
+<script>
+/* ---------- helpers ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') e.className = v;
+    else if (k === 'style') e.style.cssText = v;
+    else if (k.startsWith('on')) e[k] = v;
+    else e.setAttribute(k, v);
+  }
+  kids.flat(Infinity).forEach(c => { if (c == null || c === false) return; e.append(c.nodeType ? c : document.createTextNode(c)); });
+  return e;
+}
+const fmtSize = b => b > 1048576 ? (b / 1048576).toFixed(2) + ' MB' : (b / 1024).toFixed(1) + ' KB';
+const inr = n => '₹' + Math.round(n).toLocaleString('en-IN');
+const baseName = n => n.replace(/\.[^.]+$/, '');
+const toBlob = (c, type, q) => new Promise(r => c.toBlob(r, type, q));
+function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2600); }
+function download(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 8000);
+}
+const yieldUI = () => new Promise(r => setTimeout(r, 0));
+
+const LIBS = {
+  pdflib: 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js',
+  pdfjs: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
+  pdfjsWorker: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',
+  jszip: 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',
+  qr: 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js',
+  tess: 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js',
+  heic: 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js',
+  lame: 'https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js',
+  jsqr: 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js'
+};
+const LP = {};
+function loadLib(k) {
+  if (!LP[k]) LP[k] = new Promise((res, rej) => {
+    const s = document.createElement('script'); s.src = LIBS[k]; s.onload = res;
+    s.onerror = () => { delete LP[k]; rej(new Error('Library load nahi hui. Internet check karo.')); };
+    document.head.appendChild(s);
+  });
+  return LP[k];
+}
+
+/* ---------- PDF helpers ---------- */
+async function pdfjsDoc(file) {
+  await loadLib('pdfjs'); pdfjsLib.GlobalWorkerOptions.workerSrc = LIBS.pdfjsWorker;
+  const data = new Uint8Array(await file.arrayBuffer());
+  try { return await pdfjsLib.getDocument({ data }).promise; }
+  catch (e) { if (e && e.name === 'PasswordException') throw new Error('Ye PDF password-protected hai.'); throw e; }
+}
+async function renderPage(doc, n, scale) {
+  const p = await doc.getPage(n), vp = p.getViewport({ scale });
+  const c = document.createElement('canvas'); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+  await p.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise; return c;
+}
+async function pdfLibDoc(file) { await loadLib('pdflib'); return PDFLib.PDFDocument.load(await file.arrayBuffer(), { ignoreEncryption: true }); }
+const pdfBlob = async d => new Blob([await d.save()], { type: 'application/pdf' });
+function parseRanges(str, total) {
+  const groups = [];
+  str.split(',').map(s => s.trim()).filter(Boolean).forEach(part => {
+    const m = part.match(/^(\d+)\s*-\s*(\d+)$/); let arr = [];
+    if (m) { let a = +m[1], b = +m[2]; if (a > b) [a, b] = [b, a]; for (let i = a; i <= b; i++) arr.push(i); }
+    else if (/^\d+$/.test(part)) arr.push(+part); else throw new Error('Galat range: ' + part);
+    arr.forEach(n => { if (n < 1 || n > total) throw new Error('Page ' + n + ' maujood nahi hai (total ' + total + ' pages).'); });
+    groups.push(arr.map(n => n - 1));
+  });
+  return groups;
+}
+
+/* ---------- image helpers ---------- */
+const FMT = [['image/jpeg', 'JPG'], ['image/png', 'PNG'], ['image/webp', 'WebP']];
+const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+function sharpenCanvas(c) {
+  const ctx = c.getContext('2d'), w = c.width, hh = c.height, src = ctx.getImageData(0, 0, w, hh), dst = ctx.createImageData(w, hh);
+  const s = src.data, d = dst.data;
+  for (let y = 0; y < hh; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4;
+    for (let k = 0; k < 3; k++) {
+      if (x === 0 || y === 0 || x === w - 1 || y === hh - 1) { d[i + k] = s[i + k]; continue; }
+      const v = 5 * s[i + k] - s[i - 4 + k] - s[i + 4 + k] - s[i - w * 4 + k] - s[i + w * 4 + k];
+      d[i + k] = v < 0 ? 0 : v > 255 ? 255 : v;
+    }
+    d[i + 3] = s[i + 3];
+  }
+  ctx.putImageData(dst, 0, 0);
+}
+async function procImage(file, o) {
+  const bmp = await createImageBitmap(file);
+  let sw = bmp.width, sh = bmp.height, sx = 0, sy = 0;
+  if (o.cropRatio) { const r = o.cropRatio; if (sw / sh > r) { const nw = sh * r; sx = (sw - nw) / 2; sw = nw; } else { const nh = sw / r; sy = (sh - nh) / 2; sh = nh; } }
+  let tw = sw * (o.scale || 1), th = sh * (o.scale || 1);
+  if (o.maxW && tw > o.maxW) { th = th * o.maxW / tw; tw = o.maxW; }
+  if (o.w || o.h) { if (o.w && o.h) { tw = o.w; th = o.h; } else if (o.w) { th = th * o.w / tw; tw = o.w; } else { tw = tw * o.h / th; th = o.h; } }
+  if (o.outW && o.outH) { tw = o.outW; th = o.outH; }
+  tw = Math.round(tw); th = Math.round(th);
+  if (tw * th > 64e6) throw new Error('Image bahut bada ho jayega. Kam scale ya size chuno.');
+  const rot = (((o.rotate || 0) % 360) + 360) % 360, swap = rot === 90 || rot === 270;
+  const c = document.createElement('canvas'); c.width = swap ? th : tw; c.height = swap ? tw : th;
+  const ctx = c.getContext('2d');
+  if (o.fmt === 'image/jpeg' || o.bg) { ctx.fillStyle = o.bg || '#fff'; ctx.fillRect(0, 0, c.width, c.height); }
+  ctx.imageSmoothingQuality = 'high';
+  ctx.save(); ctx.translate(c.width / 2, c.height / 2); ctx.rotate(rot * Math.PI / 180);
+  ctx.scale(o.flip === 'h' ? -1 : 1, o.flip === 'v' ? -1 : 1);
+  if (o.filter) ctx.filter = o.filter;
+  ctx.drawImage(bmp, sx, sy, sw, sh, -tw / 2, -th / 2, tw, th); ctx.restore();
+  if (o.sharpen) sharpenCanvas(c);
+  if (o.wm && o.wm.text) {
+    const size = Math.max(14, Math.round(c.width * o.wm.size / 100));
+    ctx.save(); ctx.globalAlpha = o.wm.opacity; ctx.font = 'bold ' + size + 'px sans-serif'; ctx.fillStyle = '#fff';
+    ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = size / 5; ctx.textBaseline = 'middle';
+    if (o.wm.pos === 'center') { ctx.textAlign = 'center'; ctx.translate(c.width / 2, c.height / 2); ctx.rotate(-Math.PI / 8); ctx.fillText(o.wm.text, 0, 0); }
+    else { ctx.textAlign = 'right'; ctx.fillText(o.wm.text, c.width - size * 0.6, c.height - size); }
+    ctx.restore();
+  }
+  return { canvas: c, blob: await toBlob(c, o.fmt || 'image/png', o.q) };
+}
+
+/* ---------- audio helpers ---------- */
+async function decodeAudio(file) {
+  const AC = window.AudioContext || window.webkitAudioContext, ac = new AC();
+  try { return await ac.decodeAudioData(await file.arrayBuffer()); }
+  catch (e) { throw new Error('Is file ka audio read nahi ho paya (' + file.name + ').'); }
+  finally { ac.close(); }
+}
+function encodeWav(buf) {
+  const ch = buf.numberOfChannels, len = buf.length, sr = buf.sampleRate, bytes = len * ch * 2, out = new DataView(new ArrayBuffer(44 + bytes));
+  const ws = (o, s) => { for (let i = 0; i < s.length; i++) out.setUint8(o + i, s.charCodeAt(i)); };
+  ws(0, 'RIFF'); out.setUint32(4, 36 + bytes, true); ws(8, 'WAVE'); ws(12, 'fmt '); out.setUint32(16, 16, true); out.setUint16(20, 1, true);
+  out.setUint16(22, ch, true); out.setUint32(24, sr, true); out.setUint32(28, sr * ch * 2, true); out.setUint16(32, ch * 2, true); out.setUint16(34, 16, true);
+  ws(36, 'data'); out.setUint32(40, bytes, true);
+  const data = []; for (let c = 0; c < ch; c++) data.push(buf.getChannelData(c));
+  let p = 44; for (let i = 0; i < len; i++) for (let c = 0; c < ch; c++) { const s = Math.max(-1, Math.min(1, data[c][i])); out.setInt16(p, s < 0 ? s * 0x8000 : s * 0x7fff, true); p += 2; }
+  return new Blob([out], { type: 'audio/wav' });
+}
+async function encodeMp3(buf, kbps) {
+  await loadLib('lame');
+  const ch = Math.min(2, buf.numberOfChannels), enc = new lamejs.Mp3Encoder(ch, buf.sampleRate, kbps);
+  const i16 = a => { const o = new Int16Array(a.length); for (let i = 0; i < a.length; i++) { const s = Math.max(-1, Math.min(1, a[i])); o[i] = s < 0 ? s * 0x8000 : s * 0x7fff; } return o; };
+  const L = i16(buf.getChannelData(0)), R = ch > 1 ? i16(buf.getChannelData(1)) : null, parts = [];
+  for (let i = 0; i < L.length; i += 1152) {
+    const d = ch > 1 ? enc.encodeBuffer(L.subarray(i, i + 1152), R.subarray(i, i + 1152)) : enc.encodeBuffer(L.subarray(i, i + 1152));
+    if (d.length) parts.push(d);
+    if (i % (1152 * 300) === 0) await yieldUI();
+  }
+  const e = enc.flush(); if (e.length) parts.push(e);
+  return new Blob(parts, { type: 'audio/mpeg' });
+}
+
+/* ---------- generic file tool ---------- */
+let PENDING = null;
+function fileTool(cfg) {
+  return root => {
+    let files = [];
+    const names = h('div', {});
+    const input = h('input', { type: 'file', style: 'display:none' });
+    if (cfg.accept) input.accept = cfg.accept; if (cfg.multiple) input.multiple = true;
+    const setFiles = fs => {
+      files = [...fs]; if (!cfg.multiple) files = files.slice(0, 1);
+      names.replaceChildren(...files.map(f => h('span', { class: 'fchip' }, '📎 ' + f.name + ' (' + fmtSize(f.size) + ')')));
+    };
+    input.onchange = () => setFiles(input.files);
+    const dz = h('div', { class: 'dropzone' }, h('div', { class: 'dz-ic' }, '⬆️'),
+      h('b', {}, cfg.multiple ? 'Files choose karo ya yaha drop karo' : 'File choose karo ya yaha drop karo'), h('span', {}, cfg.hint || ''), input);
+    dz.onclick = e => { if (e.target !== input) input.click(); };
+    dz.ondragover = e => { e.preventDefault(); dz.classList.add('over'); };
+    dz.ondragleave = () => dz.classList.remove('over');
+    dz.ondrop = e => { e.preventDefault(); dz.classList.remove('over'); setFiles(e.dataTransfer.files); };
+
+    const optEls = {}, optWrap = h('div', { class: 'opts' });
+    (cfg.options || []).forEach(o => {
+      let el;
+      if (o.type === 'select') el = h('select', {}, o.choices.map(c => h('option', { value: Array.isArray(c) ? c[0] : c }, Array.isArray(c) ? c[1] : c)));
+      else if (o.type === 'checkbox') { el = h('input', { type: 'checkbox' }); el.checked = !!o.value; }
+      else {
+        el = h('input', { type: o.type || 'text' });
+        ['min', 'max', 'step', 'placeholder'].forEach(k => { if (o[k] != null) el.setAttribute(k, o[k]); });
+      }
+      if (o.value != null && o.type !== 'checkbox') el.value = o.value;
+      optEls[o.id] = el;
+      if (o.type === 'checkbox') optWrap.append(h('label', { class: 'chk' }, el, o.label));
+      else {
+        const t = h('span', {}, o.type === 'range' ? o.label + ': ' + o.value : o.label);
+        if (o.type === 'range') el.oninput = () => t.textContent = o.label + ': ' + el.value;
+        optWrap.append(h('label', {}, t, el));
+      }
+    });
+    const ex = cfg.extra ? cfg.extra() : null; if (ex) optWrap.append(ex.el);
+    const getOpts = () => {
+      const o = {};
+      (cfg.options || []).forEach(op => {
+        const el = optEls[op.id];
+        if (op.type === 'checkbox') o[op.id] = el.checked;
+        else if (op.type === 'number' || op.type === 'range') { const v = parseFloat(el.value); o[op.id] = isNaN(v) ? null : v; }
+        else o[op.id] = el.value;
+      });
+      if (ex) o.extra = ex.get(); return o;
+    };
+    const out = h('div', { class: 'results' }), status = h('div', { class: 'status' });
+    const btn = h('button', { class: 'btn primary' }, cfg.button || 'Start');
+    btn.onclick = async () => {
+      if (!files.length) { toast('Pehle file select karo.'); return; }
+      out.replaceChildren(); const results = [];
+      const ctx = {
+        status: t => status.textContent = t,
+        add: (name, blob, note) => {
+          let n = name, k = 1; while (results.some(r => r.name === n)) n = name.replace(/(\.[^.]+)$/, '-' + (++k) + '$1');
+          results.push({ name: n, blob });
+          const row = h('div', { class: 'rrow' });
+          if (blob.type.startsWith('image/')) { const im = h('img', { class: 'thumb' }); im.src = URL.createObjectURL(blob); row.append(im); }
+          row.append(h('div', { class: 'rname' }, h('b', {}, n), h('small', {}, note || fmtSize(blob.size))), h('button', { class: 'btn sm', onclick: () => download(blob, n) }, 'Download'));
+          out.append(row);
+        }
+      };
+      btn.disabled = true;
+      try {
+        await cfg.run(files, getOpts(), ctx); ctx.status('');
+        if (!results.length) out.append(h('div', { class: 'err' }, 'Koi output nahi bana.'));
+        if (results.length > 1) {
+          out.prepend(h('div', { style: 'margin-top:12px' }, h('button', {
+            class: 'btn primary sm', onclick: async () => {
+              await loadLib('jszip'); const z = new JSZip(); results.forEach(r => z.file(r.name, r.blob));
+              download(await z.generateAsync({ type: 'blob' }), 'toolnest-files.zip');
+            }
+          }, 'Sab ek ZIP me download karo')));
+        }
+      } catch (e) { console.error(e); ctx.status(''); out.append(h('div', { class: 'err' }, 'Error: ' + (e.message || e))); }
+      btn.disabled = false;
+    };
+    root.append(dz, names, optWrap, h('div', { class: 'actions' }, btn), status, out);
+    if (cfg.note) root.append(h('div', { class: 'note' }, cfg.note));
+    if (PENDING) { setFiles(PENDING); PENDING = null; }
+  };
+}
+
+/* simple form tool (calculators etc.) */
+function calcTool(cfg) {
+  return root => {
+    const els = {};
+    const wrap = h('div', { class: 'opts' });
+    cfg.fields.forEach(f => {
+      let el;
+      if (f.type === 'select') el = h('select', {}, f.choices.map(c => h('option', { value: Array.isArray(c) ? c[0] : c }, Array.isArray(c) ? c[1] : c)));
+      else el = h('input', { type: f.type || 'number', step: f.step || 'any' });
+      if (f.value != null) el.value = f.value; els[f.id] = el;
+      wrap.append(h('label', {}, f.label, el));
+    });
+    const out = h('div', { class: 'box', style: 'display:none' });
+    const btn = h('button', { class: 'btn primary', onclick: () => {
+      const o = {}; cfg.fields.forEach(f => o[f.id] = f.type === 'date' || f.type === 'select' ? els[f.id].value : parseFloat(els[f.id].value));
+      const r = cfg.compute(o); out.style.display = 'block'; out.innerHTML = r;
+    } }, 'Calculate');
+    root.append(wrap, h('div', { class: 'actions' }, btn), out);
+    if (cfg.note) root.append(h('div', { class: 'note' }, cfg.note));
+  };
+}
+
+/* ---------- PDF tools ---------- */
+const T = [];
+const add = (id, cat, name, icon, desc, render, extra) => T.push(Object.assign({ id, cat, name, icon, desc, render }, extra || {}));
+const soon = (id, cat, name, icon, desc) => T.push({ id, cat, name, icon, desc, soon: true });
+const PDF = { accept: 'application/pdf,.pdf', hint: 'PDF file' };
+
+add('pdf-to-jpg', 'pdf', 'PDF to JPG / PNG', '🖼️', 'PDF ke har page ko image me badlo', fileTool({
+  ...PDF, button: 'Convert',
+  options: [{ id: 'fmt', label: 'Format', type: 'select', choices: [['jpg', 'JPG'], ['png', 'PNG']] }, { id: 'scale', label: 'Quality (scale)', type: 'select', choices: [['1.5', 'Normal'], ['2', 'High'], ['3', 'Very high']], value: '2' }],
+  run: async (files, o, ctx) => {
+    const doc = await pdfjsDoc(files[0]), base = baseName(files[0].name), type = o.fmt === 'png' ? 'image/png' : 'image/jpeg';
+    for (let i = 1; i <= doc.numPages; i++) { ctx.status('Page ' + i + ' / ' + doc.numPages + '...'); const c = await renderPage(doc, i, +o.scale); ctx.add(base + '-page-' + i + '.' + o.fmt, await toBlob(c, type, 0.92)); }
+  }
+}));
+
+add('image-to-pdf', 'pdf', 'JPG / PNG to PDF', '📄', 'Ek ya zyada images se PDF banao', fileTool({
+  accept: 'image/*', multiple: true, hint: 'JPG, PNG, WebP. Jis order me select karoge usi order me pages banenge', button: 'Create PDF',
+  options: [{ id: 'size', label: 'Page size', type: 'select', choices: [['fit', 'Image ke size ka'], ['a4', 'A4']] }],
+  run: async (files, o, ctx) => {
+    await loadLib('pdflib'); const pdf = await PDFLib.PDFDocument.create(); let i = 0;
+    for (const f of files) {
+      ctx.status('Image ' + (++i) + ' / ' + files.length + '...');
+      const bmp = await createImageBitmap(f), c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(bmp, 0, 0);
+      const img = await pdf.embedJpg(await (await toBlob(c, 'image/jpeg', 0.92)).arrayBuffer());
+      if (o.size === 'a4') { const pw = 595, ph = 842, m = 24, s = Math.min((pw - 2 * m) / img.width, (ph - 2 * m) / img.height), w = img.width * s, hh = img.height * s; pdf.addPage([pw, ph]).drawImage(img, { x: (pw - w) / 2, y: (ph - hh) / 2, width: w, height: hh }); }
+      else pdf.addPage([img.width * 0.75, img.height * 0.75]).drawImage(img, { x: 0, y: 0, width: img.width * 0.75, height: img.height * 0.75 });
+    }
+    ctx.add('images.pdf', await pdfBlob(pdf));
+  }
+}));
+
+add('merge-pdf', 'pdf', 'Merge PDF', '🧩', 'Kai PDF files ko ek me jodo', fileTool({
+  ...PDF, multiple: true, hint: 'Kam se kam 2 PDF files. Jis order me select karoge usi order me judengi', button: 'Merge',
+  run: async (files, o, ctx) => {
+    if (files.length < 2) throw new Error('Kam se kam 2 PDF files chuno.');
+    await loadLib('pdflib'); const out = await PDFLib.PDFDocument.create();
+    for (const f of files) { ctx.status(f.name + '...'); const d = await pdfLibDoc(f); (await out.copyPages(d, d.getPageIndices())).forEach(p => out.addPage(p)); }
+    ctx.add('merged.pdf', await pdfBlob(out));
+  }
+}));
+
+add('split-pdf', 'pdf', 'Split PDF', '✂️', 'PDF ko pages ya ranges me kaato', fileTool({
+  ...PDF, button: 'Split',
+  options: [{ id: 'ranges', label: 'Page ranges (khali = har page alag)', placeholder: 'e.g. 1-3, 5, 7-9' }],
+  run: async (files, o, ctx) => {
+    const src = await pdfLibDoc(files[0]), total = src.getPageCount(), base = baseName(files[0].name);
+    const groups = o.ranges.trim() ? parseRanges(o.ranges, total) : src.getPageIndices().map(i => [i]);
+    let n = 0;
+    for (const g of groups) { ctx.status('Part ' + (++n) + ' / ' + groups.length); const d = await PDFLib.PDFDocument.create(); (await d.copyPages(src, g)).forEach(p => d.addPage(p)); ctx.add(base + '-part-' + n + '.pdf', await pdfBlob(d), g.length + ' page(s)'); }
+  }
+}));
+
+add('compress-pdf', 'pdf', 'Compress PDF', '🗜️', 'PDF ka size kam karo', fileTool({
+  ...PDF, button: 'Compress',
+  options: [{ id: 'lvl', label: 'Compression', type: 'select', choices: [['low', 'Zyada compress (chhota size)'], ['mid', 'Balanced'], ['high', 'Kam compress (better quality)']], value: 'mid' }],
+  note: 'Ye tool har page ko image bana kar dobara PDF banata hai, isliye text select/search nahi hoga. Agar size badh jaye to original rakho.',
+  run: async (files, o, ctx) => {
+    const P = { low: [1, .5], mid: [1.4, .65], high: [1.9, .8] }[o.lvl], doc = await pdfjsDoc(files[0]);
+    await loadLib('pdflib'); const out = await PDFLib.PDFDocument.create();
+    for (let i = 1; i <= doc.numPages; i++) {
+      ctx.status('Page ' + i + ' / ' + doc.numPages + '...'); const c = await renderPage(doc, i, P[0]);
+      const img = await out.embedJpg(await (await toBlob(c, 'image/jpeg', P[1])).arrayBuffer()); out.addPage([c.width / P[0], c.height / P[0]]).drawImage(img, { x: 0, y: 0, width: c.width / P[0], height: c.height / P[0] });
+    }
+    const b = await pdfBlob(out); ctx.add(baseName(files[0].name) + '-compressed.pdf', b, fmtSize(files[0].size) + ' → ' + fmtSize(b.size) + (b.size >= files[0].size ? ' (size kam nahi hua, original rakho)' : ''));
+  }
+}));
+
+add('rotate-pdf', 'pdf', 'Rotate PDF', '🔄', 'PDF pages ko ghumao', fileTool({
+  ...PDF, button: 'Rotate',
+  options: [{ id: 'deg', label: 'Angle', type: 'select', choices: [['90', '90° clockwise'], ['180', '180°'], ['270', '90° anti-clockwise']] }, { id: 'pages', label: 'Pages (khali = sabhi)', placeholder: 'e.g. 1-3, 5' }],
+  run: async (files, o, ctx) => {
+    const d = await pdfLibDoc(files[0]), total = d.getPageCount();
+    const idx = o.pages.trim() ? parseRanges(o.pages, total).flat() : d.getPageIndices();
+    idx.forEach(i => { const p = d.getPage(i); p.setRotation(PDFLib.degrees((p.getRotation().angle + +o.deg) % 360)); });
+    ctx.add(baseName(files[0].name) + '-rotated.pdf', await pdfBlob(d));
+  }
+}));
+
+add('organize-pdf', 'pdf', 'Delete / Reorder Pages', '🗂️', 'Pages delete karo ya order badlo', fileTool({
+  ...PDF, button: 'Apply',
+  options: [{ id: 'order', label: 'Jo pages rakhne hain, naye order me likho', placeholder: 'e.g. 3, 1, 2, 5-7' }],
+  note: 'Jo page number nahi likhoge wo delete ho jayega. Pehle tool me page count dekh lo.',
+  run: async (files, o, ctx) => {
+    if (!o.order.trim()) throw new Error('Page order likho.');
+    const src = await pdfLibDoc(files[0]), idx = parseRanges(o.order, src.getPageCount()).flat(), d = await PDFLib.PDFDocument.create();
+    (await d.copyPages(src, idx)).forEach(p => d.addPage(p));
+    ctx.add(baseName(files[0].name) + '-edited.pdf', await pdfBlob(d), idx.length + ' pages (original ' + src.getPageCount() + ')');
+  }
+}));
+
+add('watermark-pdf', 'pdf', 'Add Watermark to PDF', '💧', 'PDF par text watermark lagao', fileTool({
+  ...PDF, button: 'Add watermark',
+  options: [{ id: 'text', label: 'Watermark text', value: 'CONFIDENTIAL' }, { id: 'size', label: 'Font size', type: 'number', value: 56 }, { id: 'op', label: 'Opacity (%)', type: 'range', min: 5, max: 100, value: 25 }, { id: 'ang', label: 'Angle', type: 'number', value: 45 }],
+  run: async (files, o, ctx) => {
+    if (!o.text.trim()) throw new Error('Watermark text likho.');
+    const d = await pdfLibDoc(files[0]), font = await d.embedFont(PDFLib.StandardFonts.HelveticaBold), sz = o.size || 56, a = (o.ang || 0) * Math.PI / 180;
+    d.getPages().forEach(p => {
+      const { width: w, height: hh } = p.getSize(), tw = font.widthOfTextAtSize(o.text, sz);
+      p.drawText(o.text, { x: w / 2 - (tw / 2) * Math.cos(a) + 0.35 * sz * Math.sin(a), y: hh / 2 - (tw / 2) * Math.sin(a) - 0.35 * sz * Math.cos(a), size: sz, font, color: PDFLib.rgb(.45, .45, .45), opacity: o.op / 100, rotate: PDFLib.degrees(o.ang || 0) });
+    });
+    ctx.add(baseName(files[0].name) + '-watermarked.pdf', await pdfBlob(d));
+  }
+}));
+
+add('sign-pdf', 'pdf', 'Sign PDF', '✍️', 'Apna signature draw karke PDF par lagao', fileTool({
+  ...PDF, button: 'Sign PDF',
+  options: [{ id: 'page', label: 'Page number', type: 'number', value: 1, min: 1 }, { id: 'pos', label: 'Position', type: 'select', choices: [['br', 'Neeche right'], ['bl', 'Neeche left'], ['bc', 'Neeche center'], ['c', 'Beech me']] }, { id: 'w', label: 'Signature width', type: 'number', value: 140 }],
+  extra: () => {
+    const c = h('canvas', { class: 'sig', width: 340, height: 130 }), x = c.getContext('2d'); let drawing = false, dirty = false;
+    x.lineWidth = 2.4; x.lineCap = 'round'; x.strokeStyle = '#111';
+    const pos = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
+    c.onpointerdown = e => { drawing = true; dirty = true; const [px, py] = pos(e); x.beginPath(); x.moveTo(px, py); c.setPointerCapture(e.pointerId); };
+    c.onpointermove = e => { if (!drawing) return; const [px, py] = pos(e); x.lineTo(px, py); x.stroke(); };
+    c.onpointerup = () => drawing = false;
+    const clr = h('button', { class: 'btn sm', type: 'button', onclick: () => { x.clearRect(0, 0, c.width, c.height); dirty = false; } }, 'Clear');
+    return { el: h('div', { style: 'grid-column:1/-1' }, h('label', {}, 'Yaha signature banao (mouse ya ungli se)', c), clr), get: () => dirty ? c : null };
+  },
+  run: async (files, o, ctx) => {
+    if (!o.extra) throw new Error('Pehle signature banao.');
+    const d = await pdfLibDoc(files[0]), total = d.getPageCount(), pn = Math.round(o.page || 1);
+    if (pn < 1 || pn > total) throw new Error('Page ' + pn + ' maujood nahi hai (total ' + total + ').');
+    const png = await d.embedPng(await (await toBlob(o.extra, 'image/png')).arrayBuffer()), p = d.getPage(pn - 1), { width: w, height: hh } = p.getSize();
+    const sw = o.w || 140, sh = sw * png.height / png.width, m = 30;
+    const x = { br: w - sw - m, bl: m, bc: (w - sw) / 2, c: (w - sw) / 2 }[o.pos], y = o.pos === 'c' ? (hh - sh) / 2 : m;
+    p.drawImage(png, { x, y, width: sw, height: sh });
+    ctx.add(baseName(files[0].name) + '-signed.pdf', await pdfBlob(d));
+  }
+}));
+
+add('pdf-to-word', 'pdf', 'PDF to Word', '📝', 'PDF ka text Word (.doc) me nikalo', fileTool({
+  ...PDF, button: 'Convert', note: 'Basic converter hai: sirf text aata hai, original layout, tables aur images nahi. Scanned PDF ke liye pehle OCR tool use karo.',
+  run: async (files, o, ctx) => {
+    const doc = await pdfjsDoc(files[0]), esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); let body = '', any = false;
+    for (let i = 1; i <= doc.numPages; i++) {
+      ctx.status('Page ' + i + ' / ' + doc.numPages + '...'); const tc = await (await doc.getPage(i)).getTextContent(); let lines = [], cur = '', lastY = null;
+      tc.items.forEach(it => { const y = Math.round(it.transform[5]); if (lastY !== null && Math.abs(y - lastY) > 3) { lines.push(cur); cur = ''; } if (cur && !cur.endsWith(' ') && !it.str.startsWith(' ')) cur += ' '; cur += it.str; lastY = y; });
+      lines.push(cur); lines.forEach(l => { if (l.trim()) { any = true; body += '<p>' + esc(l) + '</p>'; } });
+      if (i < doc.numPages) body += '<br clear=all style="page-break-before:always">';
+    }
+    if (!any) throw new Error('Is PDF me text nahi mila. Ye scanned lagti hai, OCR tool use karo.');
+    const html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"></head><body>' + body + '</body></html>';
+    ctx.add(baseName(files[0].name) + '.doc', new Blob(['\ufeff', html], { type: 'application/msword' }));
+  }
+}));
+
+add('ocr', 'pdf', 'OCR (Scanned PDF / Image to Text)', '🔍', 'Scanned PDF ya photo se text nikalo', fileTool({
+  accept: 'application/pdf,.pdf,image/*', hint: 'Scanned PDF ya image', button: 'Extract text',
+  options: [{ id: 'lang', label: 'Language', type: 'select', choices: [['eng', 'English'], ['hin', 'Hindi'], ['mar', 'Marathi'], ['eng+hin', 'English + Hindi']] }, { id: 'maxp', label: 'Max pages (PDF ke liye)', type: 'number', value: 10, min: 1 }],
+  note: 'Pehli baar language data download hota hai, isliye thoda time lagta hai. Slow computer par bade PDF me der lag sakti hai.',
+  run: async (files, o, ctx) => {
+    await loadLib('tess'); const f = files[0], imgs = [];
+    if (f.type.startsWith('image/')) { const b = await createImageBitmap(f), c = document.createElement('canvas'); c.width = b.width; c.height = b.height; c.getContext('2d').drawImage(b, 0, 0); imgs.push(c); }
+    else { const doc = await pdfjsDoc(f), n = Math.min(doc.numPages, o.maxp || 10); for (let i = 1; i <= n; i++) { ctx.status('Page ' + i + ' render ho raha hai...'); imgs.push(await renderPage(doc, i, 2)); } }
+    let text = '';
+    for (let i = 0; i < imgs.length; i++) {
+      const r = await Tesseract.recognize(imgs[i], o.lang, { logger: m => { if (m.status) ctx.status('Page ' + (i + 1) + '/' + imgs.length + ': ' + m.status + ' ' + Math.round((m.progress || 0) * 100) + '%'); } });
+      text += (imgs.length > 1 ? '--- Page ' + (i + 1) + ' ---\n' : '') + r.data.text.trim() + '\n\n';
+    }
+    ctx.add(baseName(f.name) + '-ocr.txt', new Blob([text], { type: 'text/plain' }), text.trim().split(/\s+/).filter(Boolean).length + ' words');
+  }
+}));
+
+soon('word-to-pdf', 'pdf', 'Word to PDF', '📘', 'Server chahiye, jaldi aayega');
+soon('excel-to-pdf', 'pdf', 'Excel to PDF', '📗', 'Server chahiye, jaldi aayega');
+soon('ppt-to-pdf', 'pdf', 'PPT to PDF', '📙', 'Server chahiye, jaldi aayega');
+soon('pdf-to-excel', 'pdf', 'PDF to Excel', '📊', 'Server chahiye, jaldi aayega');
+soon('pdf-to-ppt', 'pdf', 'PDF to PPT', '📽️', 'Server chahiye, jaldi aayega');
+soon('pdf-lock', 'pdf', 'PDF Password Protect / Remove', '🔒', 'Server chahiye, jaldi aayega');
+soon('pdf-enhance', 'pdf', 'PDF Enhancer', '✨', 'AI chahiye, jaldi aayega');
+
+/* ---------- image tools ---------- */
+const imgTool = (options, map, suffix) => fileTool({
+  accept: 'image/*', multiple: true, hint: 'JPG, PNG, WebP, GIF, BMP', options, button: 'Start',
+  run: async (files, o, ctx) => {
+    let i = 0;
+    for (const f of files) {
+      ctx.status('Processing ' + (++i) + ' / ' + files.length + '...');
+      const p = map(o, f); if (!p.fmt) p.fmt = EXT[f.type] ? f.type : 'image/png';
+      const r = await procImage(f, p); ctx.add(baseName(f.name) + (suffix || '') + '.' + EXT[p.fmt], r.blob, fmtSize(f.size) + ' → ' + fmtSize(r.blob.size) + ' (' + r.canvas.width + '×' + r.canvas.height + ')');
+    }
+  }
+});
+const qOpt = { id: 'q', label: 'Quality', type: 'range', min: 10, max: 100, value: 80 };
+
+add('image-converter', 'image', 'Image Converter', '🔁', 'JPG, PNG, WebP me convert karo', imgTool(
+  [{ id: 'fmt', label: 'Output format', type: 'select', choices: FMT }, qOpt, { id: 'maxW', label: 'Max width (px, optional)', type: 'number', min: 1 }],
+  o => ({ fmt: o.fmt, q: o.q / 100, maxW: o.maxW })));
+add('image-compressor', 'image', 'Image Compressor', '📉', 'Image ka size kam karo', imgTool(
+  [{ id: 'fmt', label: 'Format', type: 'select', choices: [['image/jpeg', 'JPG (best compression)'], ['image/webp', 'WebP']] }, { id: 'q', label: 'Quality', type: 'range', min: 10, max: 100, value: 60 }, { id: 'maxW', label: 'Max width (px, optional)', type: 'number', min: 1, placeholder: 'e.g. 1600' }],
+  o => ({ fmt: o.fmt, q: o.q / 100, maxW: o.maxW }), '-compressed'));
+add('image-resizer', 'image', 'Image Resizer', '📐', 'Width ya height se resize karo', imgTool(
+  [{ id: 'w', label: 'Width (px)', type: 'number', min: 1 }, { id: 'h', label: 'Height (px)', type: 'number', min: 1 }, { id: 'fmt', label: 'Format', type: 'select', choices: [['', 'Same as original'], ...FMT] }],
+  o => ({ w: o.w, h: o.h, fmt: o.fmt || undefined, q: .92 }), '-resized'));
+add('image-cropper', 'image', 'Image Cropper', '🔲', 'Center se ratio ke hisab se crop karo', imgTool(
+  [{ id: 'r', label: 'Aspect ratio', type: 'select', choices: [['1', '1:1 Square'], ['1.3333', '4:3'], ['0.75', '3:4'], ['1.7778', '16:9'], ['0.5625', '9:16 (Story/Reel)'], ['1.5', '3:2']] }],
+  o => ({ cropRatio: +o.r, q: .92 }), '-cropped'));
+add('image-rotate', 'image', 'Rotate / Flip Image', '↻', 'Image ghumao ya flip karo', imgTool(
+  [{ id: 'rot', label: 'Rotate', type: 'select', choices: [['0', 'Nahi'], ['90', '90° clockwise'], ['180', '180°'], ['270', '90° anti-clockwise']] }, { id: 'flip', label: 'Flip', type: 'select', choices: [['none', 'Nahi'], ['h', 'Horizontal'], ['v', 'Vertical']] }],
+  o => ({ rotate: +o.rot, flip: o.flip, q: .92 }), '-rotated'));
+add('image-adjust', 'image', 'Blur / Sharpen / Brightness', '🎚️', 'Brightness, contrast, blur aur sharpen adjust karo', imgTool(
+  [{ id: 'b', label: 'Brightness (%)', type: 'range', min: 40, max: 200, value: 100 }, { id: 'c', label: 'Contrast (%)', type: 'range', min: 40, max: 200, value: 100 }, { id: 'bl', label: 'Blur (px)', type: 'range', min: 0, max: 20, value: 0 }, { id: 'sh', label: 'Sharpen', type: 'checkbox' }],
+  o => ({ filter: 'brightness(' + o.b + '%) contrast(' + o.c + '%) blur(' + o.bl + 'px)', sharpen: o.sh, q: .92 }), '-adjusted'));
+add('image-watermark', 'image', 'Add Watermark to Image', '💧', 'Image par text watermark lagao', imgTool(
+  [{ id: 't', label: 'Watermark text', value: '© My Name' }, { id: 'pos', label: 'Position', type: 'select', choices: [['br', 'Neeche right'], ['center', 'Beech me (tirchha)']] }, { id: 'sz', label: 'Size (%)', type: 'range', min: 2, max: 15, value: 5 }, { id: 'op', label: 'Opacity (%)', type: 'range', min: 10, max: 100, value: 70 }],
+  o => ({ wm: { text: o.t, pos: o.pos, size: o.sz, opacity: o.op / 100 }, q: .92 }), '-watermarked'));
+add('passport-photo', 'image', 'Passport Photo Maker', '🪪', 'Photo ko passport / ID size me crop karo', imgTool(
+  [{ id: 'sz', label: 'Size', type: 'select', choices: [['413x531', '35×45 mm (India / UK / EU)'], ['600x600', '2×2 inch (US)'], ['390x480', '33×42 mm'], ['354x472', '30×40 mm']] }, { id: 'bg', label: 'Background', type: 'color', value: '#ffffff' }],
+  o => { const [w, hh] = o.sz.split('x').map(Number); return { cropRatio: w / hh, outW: w, outH: hh, bg: o.bg, fmt: 'image/jpeg', q: .95 }; }, '-passport'));
+add('image-enhancer', 'image', 'Image Upscaler / Enhancer', '✨', 'Image bada karo aur sharp banao', imgTool(
+  [{ id: 's', label: 'Scale', type: 'select', choices: [['2', '2x'], ['3', '3x'], ['4', '4x']] }, { id: 'sh', label: 'Sharpen', type: 'checkbox', value: true }],
+  o => ({ scale: +o.s, sharpen: o.sh, fmt: 'image/png' }), '-enhanced'));
+T[T.length - 1].note = 'Basic';
+
+add('bg-remover', 'image', 'Background Remover', '🪄', 'AI se image ka background hatao', fileTool({
+  accept: 'image/*', multiple: true, hint: 'JPG, PNG, WebP', button: 'Remove background',
+  note: 'Beta: pehli baar AI model (lagbhag 40-80 MB) download hota hai, isliye wait karna padega. Output transparent PNG hota hai.',
+  run: async (files, o, ctx) => {
+    ctx.status('AI model load ho raha hai...');
+    const mod = await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.5.5/+esm'); let i = 0;
+    for (const f of files) {
+      ctx.status('Image ' + (++i) + ' / ' + files.length + ' process ho rahi hai...');
+      const b = await mod.removeBackground(f, { progress: (k, cur, tot) => ctx.status('Download / process: ' + Math.round(cur / tot * 100) + '%') });
+      ctx.add(baseName(f.name) + '-nobg.png', b);
+    }
+  }
+}), { beta: true });
+
+add('heic-to-jpg', 'image', 'HEIC to JPG', '📱', 'iPhone ki HEIC photos ko JPG me badlo', fileTool({
+  accept: '.heic,.heif,image/heic,image/heif', multiple: true, hint: 'HEIC / HEIF photos', button: 'Convert',
+  options: [{ id: 'q', label: 'Quality', type: 'range', min: 30, max: 100, value: 90 }],
+  run: async (files, o, ctx) => {
+    await loadLib('heic'); let i = 0;
+    for (const f of files) { ctx.status('Photo ' + (++i) + ' / ' + files.length + '...'); const r = await heic2any({ blob: f, toType: 'image/jpeg', quality: o.q / 100 }); (Array.isArray(r) ? r : [r]).forEach((b, k) => ctx.add(baseName(f.name) + (k ? '-' + k : '') + '.jpg', b)); }
+  }
+}));
+
+add('color-picker', 'image', 'Image Color Picker', '🎨', 'Image par click karke color code lo', root => {
+  const c = h('canvas', { style: 'max-width:100%;display:none;margin-top:14px;border:1px solid var(--line);border-radius:10px;cursor:crosshair' }), out = h('div', { class: 'box', style: 'display:none' });
+  const inp = h('input', { type: 'file', accept: 'image/*' });
+  const show = hex => { out.style.display = 'block'; const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16); out.replaceChildren(h('span', { class: 'sw', style: 'background:' + hex }), h('b', { class: 'mono' }, hex.toUpperCase()), '   rgb(' + r + ', ' + g + ', ' + b + ')  ', h('button', { class: 'btn sm', onclick: () => { navigator.clipboard.writeText(hex.toUpperCase()); toast('Copied'); } }, 'Copy')); };
+  inp.onchange = async () => { const f = inp.files[0]; if (!f) return; const b = await createImageBitmap(f); const s = Math.min(1, 760 / b.width); c.width = b.width * s; c.height = b.height * s; c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); c.style.display = 'block'; };
+  c.onclick = e => { const r = c.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) * c.width / r.width), y = Math.floor((e.clientY - r.top) * c.height / r.height), d = c.getContext('2d').getImageData(x, y, 1, 1).data; show('#' + [d[0], d[1], d[2]].map(v => v.toString(16).padStart(2, '0')).join('')); };
+  root.append(h('label', {}, 'Image choose karo', inp), c, out);
+  if ('EyeDropper' in window) root.append(h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: async () => { try { show((await new EyeDropper().open()).sRGBHex); } catch (e) { } } }, '🖱️ Screen se color pick karo')));
+});
+
+soon('image-ai-gen', 'image', 'AI Image Generator', '🎭', 'API chahiye, jaldi aayega');
+
+/* ---------- converters ---------- */
+const UNITS = {
+  Length: { 'meter (m)': 1, 'kilometer (km)': 1000, 'centimeter (cm)': .01, 'millimeter (mm)': .001, 'mile': 1609.344, 'yard': .9144, 'foot (ft)': .3048, 'inch (in)': .0254 },
+  Weight: { 'kilogram (kg)': 1, 'gram (g)': .001, 'milligram (mg)': 1e-6, 'tonne': 1000, 'pound (lb)': .45359237, 'ounce (oz)': .028349523 },
+  Area: { 'sq meter': 1, 'sq km': 1e6, 'hectare': 1e4, 'acre': 4046.8564, 'sq foot': .09290304, 'sq yard': .83612736 },
+  Volume: { 'liter (L)': 1, 'milliliter (mL)': .001, 'cubic meter': 1000, 'gallon (US)': 3.785411784, 'cup (US)': .2365882365 },
+  Speed: { 'm/s': 1, 'km/h': 1 / 3.6, 'mph': .44704, 'knot': .514444 },
+  Temperature: { 'Celsius': 1, 'Fahrenheit': 1, 'Kelvin': 1 }
+};
+add('unit-converter', 'convert', 'Unit Converter', '📏', 'Length, weight, temperature aur bahut kuch', root => {
+  const cat = h('select', {}, Object.keys(UNITS).map(k => h('option', {}, k))), from = h('select'), to = h('select'), val = h('input', { type: 'number', value: 1, step: 'any' }), out = h('div', { class: 'box', style: 'display:none' });
+  const fill = () => { const u = Object.keys(UNITS[cat.value]); [from, to].forEach(s => s.replaceChildren(...u.map(x => h('option', {}, x)))); to.selectedIndex = Math.min(1, u.length - 1); };
+  const calc = () => {
+    const v = parseFloat(val.value); out.style.display = 'block'; if (isNaN(v)) { out.textContent = 'Number daalo.'; return; }
+    let r; if (cat.value === 'Temperature') { const c = from.value === 'Celsius' ? v : from.value === 'Fahrenheit' ? (v - 32) * 5 / 9 : v - 273.15; r = to.value === 'Celsius' ? c : to.value === 'Fahrenheit' ? c * 9 / 5 + 32 : c + 273.15; }
+    else r = v * UNITS[cat.value][from.value] / UNITS[cat.value][to.value];
+    out.replaceChildren(v + ' ' + from.value + ' = ', h('b', {}, (+r.toPrecision(10)).toLocaleString('en-IN', { maximumFractionDigits: 8 }) + ' ' + to.value));
+  };
+  cat.onchange = () => { fill(); calc(); }; [from, to, val].forEach(e => e.oninput = calc); fill();
+  root.append(h('div', { class: 'opts' }, h('label', {}, 'Category', cat), h('label', {}, 'Value', val), h('label', {}, 'From', from), h('label', {}, 'To', to)), out); calc();
+});
+
+add('currency-converter', 'convert', 'Currency Converter', '💱', 'Live exchange rates (ECB)', root => {
+  const from = h('select'), to = h('select'), amt = h('input', { type: 'number', value: 100, step: 'any' }), out = h('div', { class: 'box', style: 'display:none' });
+  root.append(h('div', { class: 'opts' }, h('label', {}, 'Amount', amt), h('label', {}, 'From', from), h('label', {}, 'To', to)),
+    h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: async () => {
+      out.style.display = 'block'; out.textContent = 'Rate la raha hu...';
+      try {
+        if (from.value === to.value) { out.textContent = amt.value + ' ' + from.value + ' = ' + amt.value + ' ' + to.value; return; }
+        const r = await fetch('https://api.frankfurter.app/latest?amount=' + encodeURIComponent(amt.value) + '&from=' + from.value + '&to=' + to.value).then(x => { if (!x.ok) throw 0; return x.json(); });
+        out.replaceChildren(amt.value + ' ' + from.value + ' = ', h('b', {}, r.rates[to.value].toLocaleString('en-IN', { maximumFractionDigits: 4 }) + ' ' + to.value), h('br'), h('small', {}, 'Rate date: ' + r.date + ' (ECB reference rates, working days par update hote hain)'));
+      } catch (e) { out.textContent = 'Rate nahi mil paya. Internet check karo ya baad me try karo.'; }
+    } }, 'Convert')), out);
+  fetch('https://api.frankfurter.app/currencies').then(r => r.json()).then(cur => {
+    Object.entries(cur).forEach(([k, v]) => { [from, to].forEach(s => s.append(h('option', { value: k }, k + ' - ' + v))); });
+    from.value = 'USD'; to.value = 'INR';
+  }).catch(() => { out.style.display = 'block'; out.textContent = 'Currency list load nahi hui. Internet check karo.'; });
+});
+
+add('video-to-mp3', 'convert', 'Video to MP3', '🎵', 'Video se audio nikalo (MP3)', fileTool({
+  accept: 'video/*,audio/*', hint: 'MP4, WebM, MOV (jo browser chala sake)', button: 'Convert to MP3',
+  options: [{ id: 'kbps', label: 'Bitrate', type: 'select', choices: [['128', '128 kbps'], ['192', '192 kbps'], ['256', '256 kbps']] }],
+  note: 'Poori file memory me load hoti hai, isliye bahut badi video (1 GB+) par ye fail ho sakta hai.',
+  run: async (files, o, ctx) => { ctx.status('Audio decode ho raha hai...'); const buf = await decodeAudio(files[0]); ctx.status('MP3 ban raha hai...'); const b = await encodeMp3(buf, +o.kbps); ctx.add(baseName(files[0].name) + '.mp3', b); }
+}));
+add('audio-converter', 'convert', 'Audio Converter (MP3 / WAV)', '🎧', 'Audio ko MP3 ya WAV me badlo', fileTool({
+  accept: 'audio/*,video/*', multiple: true, hint: 'MP3, WAV, M4A, OGG, AAC...', button: 'Convert',
+  options: [{ id: 'f', label: 'Output', type: 'select', choices: [['mp3', 'MP3'], ['wav', 'WAV']] }, { id: 'kbps', label: 'MP3 bitrate', type: 'select', choices: [['128', '128 kbps'], ['192', '192 kbps'], ['256', '256 kbps']] }],
+  run: async (files, o, ctx) => { let i = 0; for (const f of files) { ctx.status('File ' + (++i) + ' / ' + files.length + '...'); const buf = await decodeAudio(f); ctx.add(baseName(f.name) + '.' + o.f, o.f === 'wav' ? encodeWav(buf) : await encodeMp3(buf, +o.kbps)); } }
+}));
+
+add('base64', 'convert', 'Base64 Encoder / Decoder', '🔐', 'Text ya file ko Base64 me badlo', root => {
+  const ta = h('textarea', { rows: 7, placeholder: 'Yaha text ya Base64 paste karo...' }), out = h('textarea', { rows: 7, placeholder: 'Result yaha aayega', readonly: 'readonly' }), f = h('input', { type: 'file' });
+  const enc = () => { const b = new TextEncoder().encode(ta.value); let s = ''; b.forEach(x => s += String.fromCharCode(x)); out.value = btoa(s); };
+  const dec = () => { try { const s = atob(ta.value.trim().replace(/\s/g, '')), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); out.value = new TextDecoder().decode(b); } catch (e) { out.value = 'Valid Base64 nahi hai.'; } };
+  f.onchange = () => { const r = new FileReader(); r.onload = () => out.value = r.result; if (f.files[0]) r.readAsDataURL(f.files[0]); };
+  root.append(h('label', {}, 'Input', ta), h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: enc }, 'Encode'), h('button', { class: 'btn primary', onclick: dec }, 'Decode'), h('button', { class: 'btn', onclick: () => { navigator.clipboard.writeText(out.value); toast('Copied'); } }, 'Copy result')), h('label', {}, 'Output', out), h('label', {}, 'Ya file ko Base64 (data URL) me badlo', f));
+});
+
+function parseCSV(t) {
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < t.length; i++) {
+    const ch = t[i];
+    if (q) { if (ch === '"') { if (t[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+    else if (ch === '"') q = true; else if (ch === ',') { row.push(cur); cur = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && t[i + 1] === '\n') i++; row.push(cur); cur = ''; rows.push(row); row = []; }
+    else cur += ch;
+  }
+  if (cur !== '' || row.length) { row.push(cur); rows.push(row); } return rows.filter(r => r.some(c => c !== ''));
+}
+add('json-csv', 'convert', 'JSON ↔ CSV Converter', '🔀', 'JSON ko CSV me ya CSV ko JSON me badlo', root => {
+  const ta = h('textarea', { rows: 9, placeholder: 'JSON array ya CSV paste karo...' }), out = h('textarea', { rows: 9, readonly: 'readonly' }), err = h('div', { class: 'err', style: 'display:none' });
+  const run = fn => () => { err.style.display = 'none'; try { out.value = fn(ta.value); } catch (e) { err.style.display = 'block'; err.textContent = 'Error: ' + e.message; } };
+  const j2c = s => { let d = JSON.parse(s); if (!Array.isArray(d)) d = [d]; const keys = [...new Set(d.flatMap(o => Object.keys(o)))], esc = v => { v = v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }; return [keys.map(esc).join(','), ...d.map(o => keys.map(k => esc(o[k])).join(','))].join('\n'); };
+  const c2j = s => { const r = parseCSV(s); if (r.length < 2) throw new Error('CSV me header aur kam se kam ek row chahiye.'); return JSON.stringify(r.slice(1).map(x => Object.fromEntries(r[0].map((k, i) => [k, x[i] ?? '']))), null, 2); };
+  root.append(h('label', {}, 'Input', ta), h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: run(j2c) }, 'JSON → CSV'), h('button', { class: 'btn primary', onclick: run(c2j) }, 'CSV → JSON'), h('button', { class: 'btn', onclick: () => { navigator.clipboard.writeText(out.value); toast('Copied'); } }, 'Copy')), err, h('label', {}, 'Output', out));
+});
+
+add('zip-maker', 'convert', 'Zip Maker', '🗜️', 'Kai files ka ZIP banao', fileTool({
+  multiple: true, hint: 'Koi bhi files', button: 'Create ZIP',
+  run: async (files, o, ctx) => { await loadLib('jszip'); const z = new JSZip(); files.forEach(f => z.file(f.name, f)); ctx.add('archive.zip', await z.generateAsync({ type: 'blob', compression: 'DEFLATE' })); }
+}));
+add('unzip', 'convert', 'Unzip', '📂', 'ZIP file kholo aur files download karo', fileTool({
+  accept: '.zip,application/zip', hint: 'ZIP file', button: 'Extract',
+  run: async (files, o, ctx) => { await loadLib('jszip'); const z = await JSZip.loadAsync(files[0]); const en = Object.values(z.files).filter(x => !x.dir); if (!en.length) throw new Error('Zip khali hai.'); for (const e of en) ctx.add(e.name.split('/').pop(), await e.async('blob'), e.name); }
+}));
+soon('video-compress', 'convert', 'Video Compressor', '🎬', 'Heavy processing, jaldi aayega');
+soon('gif-maker', 'convert', 'GIF Maker', '🎞️', 'Jaldi aayega');
+
+/* ---------- text & utility ---------- */
+add('word-counter', 'text', 'Word / Character Counter', '🔢', 'Words, characters aur sentences gino', root => {
+  const ta = h('textarea', { rows: 9, placeholder: 'Yaha text paste karo...' }), out = h('div', { class: 'box' }, 'Words: 0 | Characters: 0 | Sentences: 0');
+  ta.oninput = () => { const t = ta.value; out.textContent = 'Words: ' + (t.trim().match(/\S+/g) || []).length + ' | Characters: ' + t.length + ' (spaces ke bina ' + t.replace(/\s/g, '').length + ') | Sentences: ' + (t.match(/[^.!?।]+[.!?।]+/g) || []).length; };
+  root.append(ta, out);
+});
+add('case-converter', 'text', 'Case Converter', '🔠', 'UPPER, lower, Title aur Sentence case', root => {
+  const ta = h('textarea', { rows: 8, placeholder: 'Yaha text paste karo...' });
+  const mk = (n, fn) => h('button', { class: 'btn sm', onclick: () => ta.value = fn(ta.value) }, n);
+  root.append(ta, h('div', { class: 'actions' }, mk('UPPERCASE', s => s.toUpperCase()), mk('lowercase', s => s.toLowerCase()), mk('Title Case', s => s.toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase())), mk('Sentence case', s => s.toLowerCase().replace(/(^\s*|[.!?]\s+)([a-z])/g, (m, a, b) => a + b.toUpperCase())), h('button', { class: 'btn sm', onclick: () => { navigator.clipboard.writeText(ta.value); toast('Copied'); } }, 'Copy')));
+});
+add('remove-duplicates', 'text', 'Remove Duplicate Lines', '🧹', 'Repeat lines hatao', root => {
+  const ta = h('textarea', { rows: 9, placeholder: 'Har line me ek item...' }), ci = h('input', { type: 'checkbox' }), so = h('input', { type: 'checkbox' }), info = h('div', { class: 'note' });
+  root.append(ta, h('label', { class: 'chk' }, ci, 'Case ignore karo'), h('label', { class: 'chk' }, so, 'Sort karo (A-Z)'), h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: () => { const seen = new Set(); let l = ta.value.split('\n').map(x => x.trimEnd()).filter(x => { const k = ci.checked ? x.toLowerCase() : x; if (seen.has(k)) return false; seen.add(k); return true; }); const before = ta.value.split('\n').length; if (so.checked) l.sort((a, b) => a.localeCompare(b)); ta.value = l.join('\n'); info.textContent = (before - l.length) + ' duplicate line hati.'; } }, 'Clean')), info);
+});
+add('lorem-ipsum', 'text', 'Lorem Ipsum Generator', '📃', 'Dummy text banao', root => {
+  const W = 'lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua enim ad minim veniam quis nostrud exercitation ullamco laboris nisi aliquip ex ea commodo consequat duis aute irure in reprehenderit voluptate velit esse cillum fugiat nulla pariatur excepteur sint occaecat cupidatat non proident sunt culpa qui officia deserunt mollit anim id est laborum'.split(' ');
+  const n = h('input', { type: 'number', value: 3, min: 1, max: 50 }), out = h('textarea', { rows: 10, readonly: 'readonly' });
+  const gen = () => { const ps = []; for (let p = 0; p < Math.min(50, Math.max(1, n.value | 0)); p++) { let s = []; for (let k = 0, m = 4 + Math.floor(Math.random() * 4); k < m; k++) { const w = []; for (let j = 0, c = 8 + Math.floor(Math.random() * 10); j < c; j++) w.push(W[Math.floor(Math.random() * W.length)]); let t = w.join(' '); s.push(t[0].toUpperCase() + t.slice(1) + '.'); } ps.push(s.join(' ')); } out.value = ps.join('\n\n'); };
+  root.append(h('label', {}, 'Paragraphs', n), h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: gen }, 'Generate'), h('button', { class: 'btn', onclick: () => { navigator.clipboard.writeText(out.value); toast('Copied'); } }, 'Copy')), out); gen();
+});
+add('qr-generator', 'text', 'QR Code Generator', '▦', 'Link ya text ka QR code banao', root => {
+  const ta = h('textarea', { rows: 3, placeholder: 'https://example.com' }), box = h('div', { style: 'display:flex;justify-content:center;margin-top:18px' }), dl = h('button', { class: 'btn', style: 'display:none', onclick: () => { const c = box.querySelector('canvas'); if (c) c.toBlob(b => download(b, 'qr-code.png')); } }, 'Download PNG');
+  root.append(h('label', {}, 'Text ya link', ta), h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: async () => { const t = ta.value.trim(); box.replaceChildren(); if (!t) { toast('Text daalo'); return; } await loadLib('qr'); new QRCode(box, { text: t, width: 260, height: 260, correctLevel: QRCode.CorrectLevel.M }); dl.style.display = 'inline-block'; } }, 'QR banao'), dl), box);
+});
+add('qr-scanner', 'text', 'QR Code Scanner', '📷', 'QR ki image se data padho', root => {
+  const f = h('input', { type: 'file', accept: 'image/*' }), out = h('div', { class: 'box', style: 'display:none' });
+  f.onchange = async () => {
+    if (!f.files[0]) return; out.style.display = 'block'; out.textContent = 'Scan ho raha hai...';
+    try {
+      await loadLib('jsqr'); const b = await createImageBitmap(f.files[0]), c = document.createElement('canvas'); c.width = b.width; c.height = b.height; const x = c.getContext('2d'); x.drawImage(b, 0, 0);
+      const d = x.getImageData(0, 0, c.width, c.height), r = jsQR(d.data, d.width, d.height);
+      if (!r) { out.textContent = 'Is image me QR code nahi mila.'; return; }
+      out.replaceChildren(h('b', {}, 'Result:'), h('div', { class: 'mono' }, r.data), /^https?:\/\//i.test(r.data) ? h('a', { href: r.data, target: '_blank', rel: 'noopener noreferrer', style: 'color:var(--p);font-weight:700' }, 'Link kholo ↗ (sirf bharosemand links kholo)') : null);
+    } catch (e) { out.textContent = 'Error: ' + e.message; }
+  };
+  root.append(h('label', {}, 'QR ki image choose karo', f), out);
+});
+add('password-generator', 'text', 'Password Generator', '🔑', 'Strong random password banao', root => {
+  const L = h('input', { type: 'range', min: 6, max: 64, value: 16 }), lt = h('span', {}, 'Length: 16'), out = h('div', { class: 'box mono', style: 'font-size:1.15rem' }, '—');
+  const cb = (t, v) => { const e = h('input', { type: 'checkbox' }); e.checked = true; root.append(h('label', { class: 'chk' }, e, t)); return e; };
+  L.oninput = () => lt.textContent = 'Length: ' + L.value; root.append(h('label', {}, lt, L));
+  const sets = [[cb('Capital letters (A-Z)'), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'], [cb('Small letters (a-z)'), 'abcdefghijklmnopqrstuvwxyz'], [cb('Numbers (0-9)'), '0123456789'], [cb('Symbols (!@#$)'), '!@#$%^&*()-_=+[]{}?']];
+  const gen = () => { const s = sets.filter(x => x[0].checked).map(x => x[1]); if (!s.length) { out.textContent = 'Kam se kam ek option chuno.'; return; } const all = s.join(''), n = +L.value, a = new Uint32Array(n); crypto.getRandomValues(a); let p = [...a].map(v => all[v % all.length]); s.forEach((set, i) => { if (i < n) p[i] = set[crypto.getRandomValues(new Uint32Array(1))[0] % set.length]; }); for (let i = p.length - 1; i > 0; i--) { const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1);[p[i], p[j]] = [p[j], p[i]]; } out.textContent = p.join(''); };
+  root.append(h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: gen }, 'Generate'), h('button', { class: 'btn', onclick: () => { navigator.clipboard.writeText(out.textContent); toast('Copied'); } }, 'Copy')), out); gen();
+});
+add('text-to-speech', 'text', 'Text to Speech', '🔊', 'Text ko awaaz me sunao', root => {
+  if (!('speechSynthesis' in window)) { root.append('Aapka browser text to speech support nahi karta.'); return; }
+  const ta = h('textarea', { rows: 6, placeholder: 'Yaha text likho...' }), vs = h('select'), rate = h('input', { type: 'range', min: .5, max: 2, step: .1, value: 1 });
+  const load = () => { const v = speechSynthesis.getVoices(); vs.replaceChildren(...v.map((x, i) => h('option', { value: i }, x.name + ' (' + x.lang + ')'))); const hi = v.findIndex(x => /^hi/i.test(x.lang)); if (hi >= 0) vs.value = hi; };
+  load(); speechSynthesis.onvoiceschanged = load;
+  root.append(h('label', {}, 'Text', ta), h('label', {}, 'Voice', vs), h('label', {}, 'Speed', rate), h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: () => { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(ta.value); const v = speechSynthesis.getVoices()[+vs.value]; if (v) { u.voice = v; u.lang = v.lang; } u.rate = +rate.value; speechSynthesis.speak(u); } }, '▶ Play'), h('button', { class: 'btn', onclick: () => speechSynthesis.cancel() }, '■ Stop')), h('div', { class: 'note' }, 'Awaaz aapke device ki installed voices se aati hai. Audio file download nahi hoti.'));
+  return () => speechSynthesis.cancel();
+});
+
+add('age-calculator', 'text', 'Age Calculator', '🎂', 'Umar saal, mahine aur din me', calcTool({
+  fields: [{ id: 'd', label: 'Date of birth', type: 'date' }],
+  compute: o => {
+    if (!o.d) return 'Date of birth chuno.'; const d = new Date(o.d), n = new Date(); if (d > n) return 'Date future me hai.';
+    let y = n.getFullYear() - d.getFullYear(), m = n.getMonth() - d.getMonth(), dy = n.getDate() - d.getDate();
+    if (dy < 0) { m--; dy += new Date(n.getFullYear(), n.getMonth(), 0).getDate(); } if (m < 0) { y--; m += 12; }
+    return 'Age: <b>' + y + ' saal, ' + m + ' mahine, ' + dy + ' din</b><br>Total din: ' + Math.floor((n - d) / 864e5).toLocaleString('en-IN');
+  }
+}));
+add('bmi-calculator', 'text', 'BMI Calculator', '⚖️', 'Body Mass Index nikalo', calcTool({
+  fields: [{ id: 'h', label: 'Height (cm)', value: 170 }, { id: 'w', label: 'Weight (kg)', value: 65 }],
+  note: 'BMI sirf ek general guide hai, medical salah nahi.',
+  compute: o => { if (!(o.h > 0 && o.w > 0)) return 'Sahi values daalo.'; const b = o.w / Math.pow(o.h / 100, 2), c = b < 18.5 ? 'Underweight' : b < 25 ? 'Normal' : b < 30 ? 'Overweight' : 'Obese'; return 'BMI: <b>' + b.toFixed(1) + '</b> (' + c + ')'; }
+}));
+add('emi-calculator', 'text', 'EMI Calculator', '🏦', 'Loan EMI nikalo', calcTool({
+  fields: [{ id: 'p', label: 'Loan amount (₹)', value: 500000 }, { id: 'r', label: 'Interest (% saal)', value: 9 }, { id: 'n', label: 'Time (mahine)', value: 60 }],
+  compute: o => { if (!(o.p > 0 && o.n > 0 && o.r >= 0)) return 'Sahi values daalo.'; const r = o.r / 1200, e = r === 0 ? o.p / o.n : o.p * r * Math.pow(1 + r, o.n) / (Math.pow(1 + r, o.n) - 1); return 'Monthly EMI: <b>' + inr(e) + '</b><br>Total payment: ' + inr(e * o.n) + '<br>Total interest: ' + inr(e * o.n - o.p); }
+}));
+add('sip-calculator', 'text', 'SIP Calculator', '📈', 'SIP ka expected value nikalo', calcTool({
+  fields: [{ id: 'p', label: 'Monthly SIP (₹)', value: 5000 }, { id: 'r', label: 'Expected return (% saal)', value: 12 }, { id: 'y', label: 'Time (saal)', value: 10 }],
+  note: 'Ye sirf estimate hai. Asli returns market ke hisab se alag hote hain.',
+  compute: o => { if (!(o.p > 0 && o.y > 0 && o.r >= 0)) return 'Sahi values daalo.'; const r = o.r / 1200, n = o.y * 12, f = r === 0 ? o.p * n : o.p * ((Math.pow(1 + r, n) - 1) / r) * (1 + r); return 'Invested: ' + inr(o.p * n) + '<br>Expected value: <b>' + inr(f) + '</b><br>Estimated returns: ' + inr(f - o.p * n); }
+}));
+add('gst-calculator', 'text', 'GST Calculator', '🧾', 'GST add ya remove karo', calcTool({
+  fields: [{ id: 'a', label: 'Amount (₹)', value: 1000 }, { id: 'r', label: 'GST %', type: 'select', choices: ['5', '12', '18', '28'], value: '18' }, { id: 't', label: 'Type', type: 'select', choices: [['add', 'GST add karo'], ['rem', 'GST nikalo (amount me included)']] }],
+  compute: o => { const a = o.a, r = +o.r; if (!(a > 0)) return 'Amount daalo.'; let base, gst, tot; if (o.t === 'add') { base = a; gst = a * r / 100; tot = a + gst; } else { tot = a; base = a / (1 + r / 100); gst = tot - base; } return 'Base amount: ' + inr(base) + '<br>GST (' + r + '%): ' + inr(gst) + ' (CGST / SGST: ' + inr(gst / 2) + ' each)<br>Total: <b>' + inr(tot) + '</b>'; }
+}));
+
+add('temp-mail', 'text', 'Temp Mail', '📧', 'Temporary email address, spam se bacho', root => {
+  let token = null, timer = null;
+  const api = async (p, opt) => { const r = await fetch('https://api.mail.tm' + p, opt); if (!r.ok) throw new Error('Server error ' + r.status); return r.status === 204 ? null : r.json(); };
+  const rnd = n => { const a = new Uint8Array(n); crypto.getRandomValues(a); return [...a].map(v => 'abcdefghijklmnopqrstuvwxyz0123456789'[v % 36]).join(''); };
+  const addr = h('div', { class: 'box mono', style: 'font-size:1.1rem;display:none' }), list = h('div', {}), view = h('div', {}), err = h('div', { class: 'err', style: 'display:none' });
+  const auth = () => ({ headers: { Authorization: 'Bearer ' + token } });
+  const refresh = async () => {
+    if (!token) return;
+    try {
+      const l = (await api('/messages', auth()))['hydra:member'];
+      list.replaceChildren(h('h3', {}, 'Inbox (' + l.length + ')'), ...(l.length ? l.map(m => h('div', { class: 'mail', onclick: async () => { const d = await api('/messages/' + m.id, auth()); view.replaceChildren(h('h3', {}, d.subject || '(no subject)'), h('div', { class: 'note' }, 'From: ' + (d.from && d.from.address)), h('pre', { class: 'body' }, d.text || '(Is mail me sirf HTML content hai)')); } }, h('b', {}, m.subject || '(no subject)'), h('div', { class: 'note', style: 'margin:2px 0 0' }, (m.from && m.from.address) + ' - ' + (m.intro || '')))) : [h('div', { class: 'note' }, 'Abhi koi mail nahi aayi. Har 10 second me auto refresh hota hai.')]));
+    } catch (e) { }
+  };
+  const make = async () => {
+    err.style.display = 'none'; clearInterval(timer);
+    try {
+      const dom = (await api('/domains'))['hydra:member'][0].domain, address = rnd(10) + '@' + dom, pw = rnd(16), j = { 'Content-Type': 'application/json' };
+      await api('/accounts', { method: 'POST', headers: j, body: JSON.stringify({ address, password: pw }) });
+      token = (await api('/token', { method: 'POST', headers: j, body: JSON.stringify({ address, password: pw }) })).token;
+      addr.style.display = 'block'; addr.replaceChildren(address, ' ', h('button', { class: 'btn sm', onclick: () => { navigator.clipboard.writeText(address); toast('Copied'); } }, 'Copy')); view.replaceChildren(); await refresh(); timer = setInterval(refresh, 10000);
+    } catch (e) { err.style.display = 'block'; err.textContent = 'Temp mail service abhi available nahi hai (' + e.message + '). Thodi der baad try karo.'; }
+  };
+  root.append(h('div', { class: 'actions', style: 'margin-top:0' }, h('button', { class: 'btn primary', onclick: make }, 'Naya temp email banao'), h('button', { class: 'btn', onclick: refresh }, 'Refresh')), err, addr, list, view,
+    h('div', { class: 'note' }, 'Is address ko bank, sarkari ya zaroori accounts ke liye use mat karo. Ye temporary hai aur kabhi bhi band ho sakta hai. Service mail.tm ki API par chalti hai.'));
+  return () => clearInterval(timer);
+});
+soon('url-shortener', 'text', 'URL Shortener', '🔗', 'Server chahiye, jaldi aayega');
+soon('plagiarism', 'text', 'Plagiarism Checker', '🕵️', 'Server chahiye, jaldi aayega');
+
+/* ---------- AI (coming soon) ---------- */
+soon('ai-bg', 'ai', 'AI Background Remover', '🪄', 'Image Tools me Beta me available hai');
+T[T.length - 1].soon = false; T[T.length - 1].alias = 'bg-remover';
+soon('ai-summarizer', 'ai', 'AI Text Summarizer', '📝', 'AI API chahiye');
+soon('ai-resume', 'ai', 'AI Resume Builder', '📄', 'AI API chahiye');
+soon('ai-grammar', 'ai', 'AI Grammar Checker', '✅', 'AI API chahiye');
+soon('ai-image', 'ai', 'AI Image Generator', '🎭', 'AI API chahiye');
+
+/* ---------- UI ---------- */
+const CATS = [['pdf', '📕 PDF Tools'], ['image', '🖼️ Image Tools'], ['convert', '🔄 Converters'], ['text', '🧰 Text and Utility Tools'], ['ai', '🤖 AI Tools']];
+const catName = k => CATS.find(c => c[0] === k)[1];
+const byId = id => T.find(t => t.id === id);
+const app = $('#app');
+let cleanup = null, activeCat = 'all', query = '';
+
+function toolCard(t) {
+  const target = t.alias || t.id;
+  const el = h(t.soon ? 'div' : 'a', { class: 'card' + (t.soon ? ' soon' : ''), href: t.soon ? null : '#/' + target },
+    h('div', { class: 'ic c-' + t.cat }, t.icon), h('div', {}, h('b', {}, t.name), h('span', { class: 'd' }, t.desc)),
+    t.soon ? h('span', { class: 'badge' }, 'Soon') : t.beta ? h('span', { class: 'badge beta' }, 'Beta') : null);
+  if (t.soon) el.onclick = () => toast('Ye tool jaldi aayega.');
+  return el;
+}
+
+const SUGGEST = {
+  pdf: ['pdf-to-jpg', 'compress-pdf', 'merge-pdf', 'split-pdf', 'rotate-pdf', 'organize-pdf', 'watermark-pdf', 'sign-pdf', 'ocr', 'pdf-to-word'],
+  image: ['image-to-pdf', 'image-converter', 'image-compressor', 'image-resizer', 'image-cropper', 'bg-remover', 'image-watermark', 'image-enhancer', 'passport-photo', 'ocr'],
+  heic: ['heic-to-jpg'], media: ['video-to-mp3', 'audio-converter'], zip: ['unzip']
+};
+
+function renderHome() {
+  document.title = 'ToolNest - Free Online PDF, Image and File Tools';
+  const input = h('input', { type: 'file', style: 'display:none' }), sugg = h('div', { class: 'suggest' });
+  const upl = h('div', { class: 'upl' }, h('div', { class: 'big' }, '📤'), h('b', {}, 'Apni file yaha daalo'), h('small', {}, 'Drag and drop karo ya click karke choose karo. File aapke device par hi process hogi.'), input);
+  const handle = f => {
+    if (!f) return; const n = f.name.toLowerCase(), t = f.type;
+    const k = /\.heic$|\.heif$/.test(n) ? 'heic' : t === 'application/pdf' || n.endsWith('.pdf') ? 'pdf' : t.startsWith('image/') ? 'image' : /^(audio|video)\//.test(t) ? 'media' : n.endsWith('.zip') ? 'zip' : null;
+    if (!k) { sugg.classList.add('show'); sugg.replaceChildren(h('p', {}, 'Is file type ke liye abhi koi tool nahi. Neeche se tool chuno.')); return; }
+    sugg.classList.add('show'); sugg.replaceChildren(h('p', {}, '“' + f.name + '” ke liye tool chuno:'), ...SUGGEST[k].map(id => { const t2 = byId(id); return h('button', { class: 'chip', onclick: () => { PENDING = [f]; location.hash = '#/' + id; } }, t2.icon + ' ' + t2.name); }));
+  };
+  upl.onclick = e => { if (e.target !== input) input.click(); }; input.onchange = () => handle(input.files[0]);
+  upl.ondragover = e => { e.preventDefault(); upl.classList.add('over'); }; upl.ondragleave = () => upl.classList.remove('over');
+  upl.ondrop = e => { e.preventDefault(); upl.classList.remove('over'); handle(e.dataTransfer.files[0]); };
+
+  const hero = h('section', { class: 'hero' }, h('div', { class: 'wrap' },
+    h('h1', {}, 'Sab kuch ek jagah. ', h('span', {}, 'PDF, Images aur Files')), h('p', { class: 'sub' }, 'Merge, compress, convert, sign, OCR aur bahut kuch. Free, fast aur private: zyada tar tools aapke browser me hi chalte hain.'),
+    upl, sugg, h('div', { class: 'trust' }, h('span', {}, '🔒 Files upload nahi hoti'), h('span', {}, '⚡ Instant processing'), h('span', {}, '🆓 Free to use'), h('span', {}, '📱 Mobile + Desktop'))));
+
+  const grids = h('div', {}), search = h('input', { type: 'text', placeholder: 'Tool search karo... (e.g. merge, qr, emi)', oninput: e => { query = e.target.value.toLowerCase(); drawGrids(); } });
+  const cats = h('div', { class: 'cats' });
+  const drawGrids = () => {
+    cats.replaceChildren(...[['all', 'All'], ...CATS.map(c => [c[0], c[1]])].map(([k, n]) => h('button', { class: activeCat === k ? 'on' : '', onclick: () => { activeCat = k; drawGrids(); } }, n)));
+    grids.replaceChildren();
+    CATS.forEach(([k, n]) => {
+      if (activeCat !== 'all' && activeCat !== k) return;
+      const list = T.filter(t => t.cat === k && !t.alias && (!query || (t.name + ' ' + t.desc).toLowerCase().includes(query)));
+      if (!list.length) return;
+      grids.append(h('div', { id: 'cat-' + k, class: 'cat-t' }, n, h('small', {}, list.length + ' tools')), h('div', { class: 'grid' }, list.map(toolCard)));
+    });
+    if (!grids.children.length) grids.append(h('p', { style: 'text-align:center;color:var(--muted)' }, 'Koi tool nahi mila.'));
+  };
+  drawGrids();
+  const toolsSec = h('section', { class: 'blk', id: 'tools' }, h('div', { class: 'wrap' }, h('div', { class: 'sec-h' }, h('h2', {}, 'Ek platform, saare tools'), h('p', {}, 'Jo kaam karna hai uska tool chuno.')), h('div', { class: 'finder' }, search, cats), grids));
+
+  const how = h('section', { class: 'blk', style: 'padding-top:0' }, h('div', { class: 'wrap' }, h('div', { class: 'sec-h' }, h('h2', {}, '3 simple steps me kaam khatam')),
+    h('div', { class: 'three' }, [['1', 'File upload karo', 'Tool chuno aur apni file drag and drop karo.'], ['2', 'Option set karo', 'Quality, pages ya format jaisi settings chuno.'], ['3', 'Download karo', 'Result turant tayyar. Koi signup ya watermark nahi.']].map(([n, t, d]) => h('div', { class: 'step' }, h('div', { class: 'n' }, n), h('h3', {}, t), h('p', {}, d))))));
+  const why = h('section', { class: 'blk', style: 'padding-top:0' }, h('div', { class: 'wrap' }, h('div', { class: 'sec-h' }, h('h2', {}, 'ToolNest kyun?')),
+    h('div', { class: 'three' }, [['🛡️', 'Privacy first', 'PDF, image aur zip tools aapke browser me chalte hain. Files kisi server par upload nahi hoti.'], ['🧰', 'Ek hi jagah sab kuch', 'PDF, image, converters, calculators aur utilities ke liye alag alag sites nahi chahiye.'], ['🆓', 'Bilkul free', 'Na signup, na subscription, na download par paise.']].map(([e, t, d]) => h('div', { class: 'why' }, h('div', { class: 'e' }, e), h('h3', {}, t), h('p', {}, d))))));
+  const faq = h('section', { class: 'blk', style: 'padding-top:0' }, h('div', { class: 'wrap' }, h('div', { class: 'sec-h' }, h('h2', {}, 'Aksar pooche jaane wale sawal')),
+    ...[['Kya ye sach me free hai?', 'Haan. Sabhi available tools free hain aur signup ki zarurat nahi.'], ['Meri files safe hain?', 'PDF, image, audio aur zip tools aapke device par hi chalte hain, isliye files upload nahi hoti. Sirf kuch features (currency rates, temp mail, OCR language data, AI background model) internet se data mangwate hain.'], ['Kitni badi file chal sakti hai?', 'Limit aapke device ki memory par depend karti hai. Bahut badi files (500 MB+) par browser slow ya fail ho sakta hai.'], ['PDF to Word me layout kyu nahi aata?', 'Ye basic text extraction hai. Tables, images aur exact layout ke liye server wala converter chahiye, jo aage add kiya ja sakta hai.'], ['Compress PDF me text select kyu nahi hota?', 'Browser me compress karne ke liye pages ko image bana kar dobara PDF banaya jata hai. Isse size kam hota hai par text select nahi hota.']].map(([q, a]) => h('details', {}, h('summary', {}, q), h('p', {}, a)))));
+  app.replaceChildren(hero, toolsSec, how, why, faq);
+}
+
+function renderTool(t) {
+  document.title = t.name + ' - Free Online Tool | ToolNest';
+  const box = h('div', { class: 'toolbox' }); cleanup = t.render(box) || null;
+  const rel = T.filter(x => x.cat === t.cat && x.id !== t.id && !x.soon && !x.alias).slice(0, 6);
+  app.replaceChildren(h('div', { class: 'wrap toolpage' }, h('a', { class: 'back', href: '#/' }, '← Sab tools'),
+    h('div', { class: 'thead' }, h('div', { class: 'ic c-' + t.cat }, t.icon), h('div', {}, h('h1', {}, t.name), h('p', {}, t.desc))), box,
+    h('div', { class: 'related' }, h('h3', {}, 'Aur tools'), h('div', { class: 'grid' }, rel.map(toolCard)))));
+  window.scrollTo(0, 0);
+}
+
+function route() {
+  if (typeof cleanup === 'function') { try { cleanup(); } catch (e) { } } cleanup = null;
+  const id = location.hash.replace(/^#\/?/, ''), t = id && byId(id);
+  if (t && !t.soon && t.render) renderTool(t); else { renderHome(); window.scrollTo(0, 0); }
+}
+window.addEventListener('hashchange', route);
+document.querySelectorAll('.links a').forEach(a => a.onclick = () => {
+  const go = () => { activeCat = a.dataset.go; const s = $('#tools'); if (s) { const f = $('.cats'); if (f) { const idx = [...f.children].find(b => b.textContent === (catName(a.dataset.go))); idx && idx.click(); } s.scrollIntoView(); } };
+  if (location.hash && location.hash !== '#/') { location.hash = '#/'; setTimeout(go, 60); } else go();
+});
+route();
+</script>
+</body>
+</html>
