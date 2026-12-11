@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# One-time setup for GitHub Codespaces (or any Debian/Ubuntu machine).
+# Usage:  bash setup.sh
+set -e
+cd "$(dirname "$0")"
+
+echo "==> System tools install ho rahe hain (5-10 minute lag sakte hain)..."
+sudo apt-get update
+sudo apt-get install -y --no-install-recommends \
+  libreoffice-writer libreoffice-calc libreoffice-impress \
+  qpdf ghostscript ffmpeg \
+  fonts-liberation fonts-dejavu-core fonts-noto-core
+
+echo "==> Node modules install ho rahe hain..."
+(cd server && npm install --no-audit --no-fund)
+
+echo
+echo "Done. Ab server chalane ke liye:  cd server && npm start"

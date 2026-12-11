@@ -1,0 +1,19 @@
+# Netlify sirf frontend (index.html) dikhata hai. Backend alag server par chalta hai.
+# Neeche wale rules server ka code public hone se rokte hain.
+[[redirects]]
+  from = "/server/*"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/Dockerfile"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/setup.sh"
+  to = "/404.html"
+  status = 404
+  force = true

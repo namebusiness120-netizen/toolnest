@@ -1,0 +1,21 @@
+{
+  "name": "toolnest-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ToolNest backend: office to PDF, PDF lock/unlock, PDF compress, video compress, GIF maker, URL shortener",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "check": "node --check server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.5.0",
+    "cors": "^2.8.5",
+    "express": "^4.21.0",
+    "express-rate-limit": "^7.4.0",
+    "multer": "^2.0.0"
+  }
+}

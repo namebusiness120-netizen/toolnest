@@ -85,7 +85,7 @@ details p{color:var(--muted);margin:10px 0 0}
 .fchip{display:inline-block;margin:10px 6px 0 0;padding:6px 12px;background:#eef0fb;border-radius:999px;font-size:.85rem;word-break:break-all}
 .opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 16px;margin-top:8px}
 label{display:block;margin-top:14px;font-weight:600;font-size:.9rem}
-input[type=text],input[type=number],input[type=date],input[type=color],select,textarea,input[type=file]{display:block;width:100%;margin-top:6px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font-size:1rem;font-family:inherit;background:#fff;color:var(--ink)}
+input[type=text],input[type=password],input[type=url],input[type=number],input[type=date],input[type=color],select,textarea,input[type=file]{display:block;width:100%;margin-top:6px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font-size:1rem;font-family:inherit;background:#fff;color:var(--ink)}
 input[type=range]{display:block;width:100%;margin-top:10px}
 input[type=color]{height:44px;padding:4px}
 textarea{resize:vertical}
@@ -132,11 +132,17 @@ footer.foot b{color:#fff}
 <div id="app"></div>
 
 <footer class="foot"><div class="wrap">
-  <b>ToolNest</b> - Free online tools. Zyada tar tools aapke browser me hi chalte hain, aapki files server par upload nahi hoti.<br>
+  <b>ToolNest</b> - Free online tools. Zyada tar tools aapke browser me hi chalte hain. Sirf Word/Excel/PPT to PDF, PDF password, Video, GIF, URL Shortener aur server wala Compress PDF files server par bhejte hain.<br>
   <span>ToolNest ek independent service hai aur kisi bhi company ya sarkari sanstha se juda nahi hai. Copyrighted ya doosron ki files sirf wahi use karein jinka aapko haq ho.</span>
 </div></footer>
 <div id="toast"></div>
 
+<script>
+/* Backend server ka address.
+   - Agar site usi server se khul rahi hai jo backend chalata hai (Codespaces, Railway, Render, VPS), isse khali rehne do.
+   - Agar site Netlify par hai aur backend alag jagah hai, yaha backend ka link likho, e.g. 'https://toolnest.up.railway.app' */
+window.TOOLNEST_API = '';
+</script>
 <script>
 /* ---------- helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -172,7 +178,8 @@ const LIBS = {
   tess: 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js',
   heic: 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js',
   lame: 'https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js',
-  jsqr: 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js'
+  jsqr: 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js',
+  pptx: 'https://cdn.jsdelivr.net/npm/pptxgenjs@4.0.1/dist/pptxgen.bundle.js'
 };
 const LP = {};
 function loadLib(k) {
@@ -397,6 +404,129 @@ function calcTool(cfg) {
   };
 }
 
+/* ---------- PDF text -> table rows -> XLSX (for PDF to Excel) ---------- */
+// items = pdf.js getTextContent().items. Returns rows; each row = [{x, end, text}, ...] left to right.
+function pdfItemsToRows(items) {
+  const its = items.filter(i => i.str && i.str.trim()).map(i => ({
+    t: i.str, x: i.transform[4], y: i.transform[5], w: i.width || 0,
+    h: Math.abs(i.height) || Math.abs(i.transform[3]) || 10
+  }));
+  its.sort((a, b) => b.y - a.y || a.x - b.x);
+  const lines = [];
+  for (const it of its) {
+    const ln = lines[lines.length - 1];
+    if (ln && Math.abs(ln.y - it.y) <= Math.max(2, ln.h * 0.45)) { ln.items.push(it); ln.h = Math.max(ln.h, it.h); }
+    else lines.push({ y: it.y, h: it.h, items: [it] });
+  }
+  return lines.map(ln => {
+    ln.items.sort((a, b) => a.x - b.x);
+    const cells = []; let cur = null;
+    for (const it of ln.items) {
+      const gap = cur ? it.x - cur.end : 0;
+      if (cur && gap <= Math.max(3, ln.h * 0.75)) {
+        cur.text += (gap > ln.h * 0.12 && !/\s$/.test(cur.text) && !/^\s/.test(it.t) ? ' ' : '') + it.t;
+        cur.end = Math.max(cur.end, it.x + it.w);
+      } else { cur = { x: it.x, end: it.x + it.w, text: it.t }; cells.push(cur); }
+    }
+    cells.forEach(c => c.text = c.text.replace(/\s+/g, ' ').trim());
+    return cells.filter(c => c.text);
+  }).filter(r => r.length);
+}
+
+// Put cells of many rows into columns. Columns = groups of cells that overlap left-right
+// (only rows with 2+ cells are used to find columns, so a full-width title cannot merge them).
+function rowsToGrid(rows) {
+  const multi = rows.filter(r => r.length > 1).flat().sort((a, b) => a.x - b.x);
+  const bands = [];
+  for (const c of multi) {
+    const b = bands[bands.length - 1];
+    if (b && c.x <= b.end + 2) b.end = Math.max(b.end, c.end); else bands.push({ x: c.x, end: c.end });
+  }
+  const colOf = c => {
+    let best = 0, bd = Infinity;
+    bands.forEach((b, i) => {
+      const d = c.x >= b.x - 2 && c.x <= b.end + 2 ? 0 : Math.min(Math.abs(c.x - b.x), Math.abs(c.x - b.end));
+      if (d < bd) { bd = d; best = i; }
+    });
+    return best;
+  };
+  return rows.map(r => {
+    const out = []; let min = 0;
+    r.forEach(c => {
+      const i = bands.length ? Math.max(colOf(c), min) : 0;
+      out[i] = cellValue(c.text); min = i + 1;
+    });
+    for (let i = 0; i < out.length; i++) if (out[i] === undefined) out[i] = '';
+    return out;
+  });
+}
+
+// "1,234.50" -> 1234.5. Leading zeros (007, phone numbers) and very long digit strings stay text.
+function cellValue(s) {
+  if (/^-?(\d{1,3}(,\d{3})+|\d{1,2}(,\d{2})+,\d{3}|\d+)(\.\d+)?$/.test(s)) {
+    const plain = s.replace(/,/g, '');
+    if (!/^-?0\d/.test(plain) && plain.replace(/\D/g, '').length <= 15) return parseFloat(plain);
+  }
+  return s;
+}
+
+// sheets = [{name, rows: [[string|number, ...], ...]}]  ->  JSZip object (call generateAsync on it)
+function xlsxZip(sheets, JSZipCtor) {
+  const esc = s => String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const colName = n => { let s = ''; for (n++; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return s; };
+  const used = new Set();
+  const names = sheets.map((s, i) => {
+    let base = String(s.name || 'Sheet' + (i + 1)).replace(/[\\\/?*\[\]:]/g, ' ').trim().slice(0, 31) || 'Sheet' + (i + 1), n = base, k = 1;
+    while (used.has(n.toLowerCase())) n = base.slice(0, 31 - String(++k).length - 1) + '_' + k;
+    used.add(n.toLowerCase()); return n;
+  });
+  const z = new JSZipCtor();
+  const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main', RNS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  z.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+    sheets.map((s, i) => '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('') + '</Types>');
+  z.file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>');
+  z.file('xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="' + NS + '" xmlns:r="' + RNS + '"><sheets>' + names.map((n, i) => '<sheet name="' + esc(n) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>').join('') + '</sheets></workbook>');
+  z.file('xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    sheets.map((s, i) => '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>').join('') +
+    '<Relationship Id="rId' + (sheets.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>');
+  z.file('xl/styles.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="' + NS + '"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>');
+  sheets.forEach((s, si) => {
+    const widths = [];
+    const rowsXml = s.rows.map((r, ri) => '<row r="' + (ri + 1) + '">' + r.map((v, ci) => {
+      if (v === '' || v == null) return '';
+      const ref = colName(ci) + (ri + 1), len = String(v).length;
+      widths[ci] = Math.max(widths[ci] || 0, Math.min(len, 60));
+      return typeof v === 'number' && isFinite(v)
+        ? '<c r="' + ref + '"><v>' + v + '</v></c>'
+        : '<c r="' + ref + '" t="inlineStr"><is><t xml:space="preserve">' + esc(String(v).slice(0, 32000)) + '</t></is></c>';
+    }).join('') + '</row>').join('');
+    const cols = widths.length ? '<cols>' + widths.map((w, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + Math.max(8, w + 2) + '" customWidth="1"/>').join('') + '</cols>' : '';
+    z.file('xl/worksheets/sheet' + (si + 1) + '.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="' + NS + '">' + cols + '<sheetData>' + rowsXml + '</sheetData></worksheet>');
+  });
+  return z;
+}
+
+/* ---------- server (backend) helpers ---------- */
+const API_BASE = String(window.TOOLNEST_API || '').replace(/\/+$/, '');
+const SERVER_NOTE = 'Ye tool aapki file server par bhejta hai. Processing ke baad file server se delete ho jati hai.';
+async function apiPost(path, fields, file, ctx, what) {
+  const fd = new FormData();
+  Object.entries(fields || {}).forEach(([k, v]) => fd.append(k, v));
+  fd.append('file', file, file.name);
+  ctx.status((what || 'Processing') + ': server par bheja ja raha hai... (badi file me kuch minute lag sakte hain)');
+  let res;
+  try { res = await fetch(API_BASE + path, { method: 'POST', body: fd }); }
+  catch (e) { const er = new Error('Server se connect nahi ho paya. Ye tool backend server par chalta hai. Check karo ki server chalu hai.'); er.fallback = true; throw er; }
+  if (!res.ok) {
+    let msg = ''; try { msg = (await res.json()).error; } catch (e) { }
+    const noServer = [404, 405, 501, 502, 503].includes(res.status);
+    if (!msg) msg = noServer ? 'Backend server is site ke saath connected nahi hai.' : 'Server error (' + res.status + ').';
+    const er = new Error(msg); er.fallback = noServer; throw er;
+  }
+  return res.blob();
+}
+const sizeNote = (a, b) => fmtSize(a) + ' → ' + fmtSize(b) + (b >= a ? ' (size kam nahi hua, original rakho)' : '');
+
 /* ---------- PDF tools ---------- */
 const T = [];
 const add = (id, cat, name, icon, desc, render, extra) => T.push(Object.assign({ id, cat, name, icon, desc, render }, extra || {}));
@@ -452,16 +582,24 @@ add('split-pdf', 'pdf', 'Split PDF', '✂️', 'PDF ko pages ya ranges me kaato'
 
 add('compress-pdf', 'pdf', 'Compress PDF', '🗜️', 'PDF ka size kam karo', fileTool({
   ...PDF, button: 'Compress',
-  options: [{ id: 'lvl', label: 'Compression', type: 'select', choices: [['low', 'Zyada compress (chhota size)'], ['mid', 'Balanced'], ['high', 'Kam compress (better quality)']], value: 'mid' }],
-  note: 'Ye tool har page ko image bana kar dobara PDF banata hai, isliye text select/search nahi hoga. Agar size badh jaye to original rakho.',
+  options: [
+    { id: 'lvl', label: 'Compression', type: 'select', choices: [['low', 'Zyada compress (chhota size)'], ['mid', 'Balanced'], ['high', 'Kam compress (better quality)']], value: 'mid' },
+    { id: 'mode', label: 'Method', type: 'select', choices: [['server', 'Server (best, text select hota rahega)'], ['browser', 'Browser (file device se bahar nahi jati)']], value: 'server' }
+  ],
+  note: 'Server method Ghostscript se compress karta hai: text select/search hota rahta hai, par file server par bheji jati hai aur baad me delete ho jati hai. Browser method har page ko image bana kar dobara PDF banata hai, isliye text select nahi hota, par file aapke device par hi rehti hai. Server na mile to browser method khud chal jata hai. Agar size badh jaye to original rakho.',
   run: async (files, o, ctx) => {
-    const P = { low: [1, .5], mid: [1.4, .65], high: [1.9, .8] }[o.lvl], doc = await pdfjsDoc(files[0]);
+    const f = files[0], name = baseName(f.name) + '-compressed.pdf';
+    if (o.mode === 'server') {
+      try { const b = await apiPost('/api/compress-pdf', { level: o.lvl }, f, ctx, 'Compress'); ctx.add(name, b, sizeNote(f.size, b.size)); return; }
+      catch (e) { if (!e.fallback) throw e; ctx.status('Server nahi mila, browser method se compress ho raha hai...'); }
+    }
+    const P = { low: [1, .5], mid: [1.4, .65], high: [1.9, .8] }[o.lvl], doc = await pdfjsDoc(f);
     await loadLib('pdflib'); const out = await PDFLib.PDFDocument.create();
     for (let i = 1; i <= doc.numPages; i++) {
       ctx.status('Page ' + i + ' / ' + doc.numPages + '...'); const c = await renderPage(doc, i, P[0]);
       const img = await out.embedJpg(await (await toBlob(c, 'image/jpeg', P[1])).arrayBuffer()); out.addPage([c.width / P[0], c.height / P[0]]).drawImage(img, { x: 0, y: 0, width: c.width / P[0], height: c.height / P[0] });
     }
-    const b = await pdfBlob(out); ctx.add(baseName(files[0].name) + '-compressed.pdf', b, fmtSize(files[0].size) + ' → ' + fmtSize(b.size) + (b.size >= files[0].size ? ' (size kam nahi hua, original rakho)' : ''));
+    const b = await pdfBlob(out); ctx.add(name, b, sizeNote(f.size, b.size));
   }
 }));
 
@@ -560,12 +698,75 @@ add('ocr', 'pdf', 'OCR (Scanned PDF / Image to Text)', '🔍', 'Scanned PDF ya p
   }
 }));
 
-soon('word-to-pdf', 'pdf', 'Word to PDF', '📘', 'Server chahiye, jaldi aayega');
-soon('excel-to-pdf', 'pdf', 'Excel to PDF', '📗', 'Server chahiye, jaldi aayega');
-soon('ppt-to-pdf', 'pdf', 'PPT to PDF', '📙', 'Server chahiye, jaldi aayega');
-soon('pdf-to-excel', 'pdf', 'PDF to Excel', '📊', 'Server chahiye, jaldi aayega');
-soon('pdf-to-ppt', 'pdf', 'PDF to PPT', '📽️', 'Server chahiye, jaldi aayega');
-soon('pdf-lock', 'pdf', 'PDF Password Protect / Remove', '🔒', 'Server chahiye, jaldi aayega');
+const officeTool = (accept, hint) => fileTool({
+  accept, multiple: true, hint: hint + ' (max 30 MB)', button: 'PDF banao',
+  note: SERVER_NOTE + ' Special fonts ya bahut complex formatting me original se thoda farak aa sakta hai.',
+  run: async (files, o, ctx) => {
+    let i = 0;
+    for (const f of files) {
+      const b = await apiPost('/api/office-to-pdf', {}, f, ctx, 'File ' + (++i) + ' / ' + files.length);
+      ctx.add(baseName(f.name) + '.pdf', b, fmtSize(f.size) + ' → ' + fmtSize(b.size));
+    }
+  }
+});
+add('word-to-pdf', 'pdf', 'Word to PDF', '📘', 'Word file ko PDF me badlo', officeTool('.doc,.docx,.odt,.rtf,.txt', 'Word file (.doc, .docx, .odt, .rtf)'));
+add('excel-to-pdf', 'pdf', 'Excel to PDF', '📗', 'Excel sheet ko PDF me badlo', officeTool('.xls,.xlsx,.ods,.csv', 'Excel file (.xls, .xlsx, .ods, .csv)'));
+add('ppt-to-pdf', 'pdf', 'PPT to PDF', '📙', 'PowerPoint ko PDF me badlo', officeTool('.ppt,.pptx,.odp', 'PowerPoint file (.ppt, .pptx, .odp)'));
+add('pdf-to-excel', 'pdf', 'PDF to Excel', '📊', 'PDF ki table Excel (.xlsx) me nikalo', fileTool({
+  ...PDF, button: 'Convert',
+  options: [{ id: 'mode', label: 'Sheet kaise bane', type: 'select', choices: [['one', 'Sab pages ek sheet me'], ['pages', 'Har page ki alag sheet']], value: 'one' }],
+  note: 'Text wali PDF (Word, Excel ya software se bani) ki saaf tables sahi aati hain, numbers Excel me number ban jate hain. Scanned PDF me text nahi hota, uske liye pehle OCR tool use karo. Complex ya merged-cell tables aur cell ke andar wrap hui lambi line alag row me aa sakti hai, isliye result check kar lena. File aapke device par hi process hoti hai.',
+  run: async (files, o, ctx) => {
+    await loadLib('jszip'); const f = files[0], doc = await pdfjsDoc(f), pages = [];
+    for (let i = 1; i <= doc.numPages; i++) {
+      ctx.status('Page ' + i + ' / ' + doc.numPages + '...');
+      pages.push(pdfItemsToRows((await (await doc.getPage(i)).getTextContent()).items));
+      if (i % 5 === 0) await yieldUI();
+    }
+    if (!pages.some(p => p.length)) throw new Error('Is PDF me text nahi mila. Ye scanned lagti hai, pehle OCR tool use karo.');
+    const sheets = o.mode === 'pages'
+      ? pages.map((p, i) => ({ name: 'Page ' + (i + 1), rows: rowsToGrid(p) })).filter(s => s.rows.length)
+      : [{ name: baseName(f.name).slice(0, 31) || 'Sheet1', rows: rowsToGrid(pages.flat()) }];
+    const zip = xlsxZip(sheets, JSZip), rows = sheets.reduce((n, s) => n + s.rows.length, 0), cols = Math.max(...sheets.map(s => Math.max(...s.rows.map(r => r.length))));
+    ctx.add(baseName(f.name) + '.xlsx', await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), rows + ' rows, ' + cols + ' columns, ' + sheets.length + ' sheet(s)');
+  }
+}));
+
+add('pdf-to-ppt', 'pdf', 'PDF to PPT', '📽️', 'PDF ke har page ko PowerPoint slide banao', fileTool({
+  ...PDF, button: 'Convert',
+  options: [
+    { id: 'scale', label: 'Quality', type: 'select', choices: [['1.5', 'Normal'], ['2', 'High (file badi hogi)']], value: '1.5' },
+    { id: 'maxp', label: 'Max pages', type: 'number', value: 50, min: 1 }
+  ],
+  note: 'Har PDF page ek slide ban jata hai, image ke roop me. Isliye slide ka text edit nahi hoga, par layout bilkul same rehta hai. File aapke device par hi process hoti hai. Bade PDF me phone par der lag sakti hai.',
+  run: async (files, o, ctx) => {
+    await loadLib('pptx'); const f = files[0], doc = await pdfjsDoc(f), n = Math.max(1, Math.min(doc.numPages, Math.round(o.maxp || 50)));
+    const vp = (await doc.getPage(1)).getViewport({ scale: 1 }), k = Math.min(1, 56 / Math.max(vp.width / 72, vp.height / 72)), W = vp.width / 72 * k, H = vp.height / 72 * k;
+    const pptx = new PptxGenJS(); pptx.defineLayout({ name: 'PDFPAGE', width: W, height: H }); pptx.layout = 'PDFPAGE';
+    for (let i = 1; i <= n; i++) {
+      ctx.status('Page ' + i + ' / ' + n + '...'); const c = await renderPage(doc, i, +o.scale), a = c.width / c.height;
+      let w = W, hh = W / a; if (hh > H) { hh = H; w = H * a; }
+      pptx.addSlide().addImage({ data: c.toDataURL('image/jpeg', 0.85).replace(/^data:/, ''), x: (W - w) / 2, y: (H - hh) / 2, w, h: hh });
+      c.width = c.height = 0; await yieldUI();
+    }
+    ctx.status('PowerPoint file ban rahi hai...');
+    ctx.add(baseName(f.name) + '.pptx', await pptx.write({ outputType: 'blob', compression: true }), n + ' slide(s)' + (doc.numPages > n ? ' (PDF me ' + doc.numPages + ' pages hain, pehle ' + n + ' li gayi)' : ''));
+  }
+}));
+add('pdf-lock', 'pdf', 'PDF Password Protect / Remove', '🔒', 'PDF par password lagao ya hatao', fileTool({
+  ...PDF, button: 'Apply', hint: 'PDF file (max 50 MB)',
+  options: [
+    { id: 'mode', label: 'Kya karna hai', type: 'select', choices: [['lock', 'Password lagao'], ['unlock', 'Password hatao']], value: 'lock' },
+    { id: 'pw', label: 'Password (hatane ke liye PDF ka current password)', type: 'password', placeholder: 'Password likho' }
+  ],
+  note: SERVER_NOTE + ' Password yaad rakho: bhool gaye to PDF wapas nahi khul sakti. Lock AES-256 se hota hai.',
+  run: async (files, o, ctx) => {
+    const f = files[0], lock = o.mode === 'lock';
+    if (lock && !o.pw) throw new Error('Password likho.');
+    const b = await apiPost(lock ? '/api/pdf-lock' : '/api/pdf-unlock', { password: o.pw || '' }, f, ctx, lock ? 'Lock' : 'Unlock');
+    ctx.add(baseName(f.name) + (lock ? '-locked.pdf' : '-unlocked.pdf'), b);
+  }
+}));
 soon('pdf-enhance', 'pdf', 'PDF Enhancer', '✨', 'AI chahiye, jaldi aayega');
 
 /* ---------- image tools ---------- */
@@ -732,8 +933,32 @@ add('unzip', 'convert', 'Unzip', '📂', 'ZIP file kholo aur files download karo
   accept: '.zip,application/zip', hint: 'ZIP file', button: 'Extract',
   run: async (files, o, ctx) => { await loadLib('jszip'); const z = await JSZip.loadAsync(files[0]); const en = Object.values(z.files).filter(x => !x.dir); if (!en.length) throw new Error('Zip khali hai.'); for (const e of en) ctx.add(e.name.split('/').pop(), await e.async('blob'), e.name); }
 }));
-soon('video-compress', 'convert', 'Video Compressor', '🎬', 'Heavy processing, jaldi aayega');
-soon('gif-maker', 'convert', 'GIF Maker', '🎞️', 'Jaldi aayega');
+add('video-compress', 'convert', 'Video Compressor', '🎬', 'Video ka size kam karo', fileTool({
+  accept: 'video/*,.mp4,.mov,.mkv,.webm,.avi,.m4v,.3gp', hint: 'Video file (max 200 MB)', button: 'Compress',
+  options: [
+    { id: 'q', label: 'Quality', type: 'select', choices: [['small', 'Chhota size (kam quality)'], ['balanced', 'Balanced'], ['good', 'Better quality']], value: 'balanced' },
+    { id: 'hgt', label: 'Max resolution', type: 'select', choices: [['0', 'Original'], ['1080', '1080p'], ['720', '720p'], ['480', '480p'], ['360', '360p']], value: '720' }
+  ],
+  note: SERVER_NOTE + ' Bade video me kuch minute lag sakte hain, tab tak page band mat karna. Output MP4 hota hai.',
+  run: async (files, o, ctx) => {
+    const f = files[0], b = await apiPost('/api/video-compress', { quality: o.q, height: o.hgt }, f, ctx, 'Video compress');
+    ctx.add(baseName(f.name) + '-compressed.mp4', b, sizeNote(f.size, b.size));
+  }
+}));
+add('gif-maker', 'convert', 'GIF Maker', '🎞️', 'Video ke ek hisse se GIF banao', fileTool({
+  accept: 'video/*,.mp4,.mov,.mkv,.webm,.avi,.m4v,.3gp', hint: 'Video file (max 100 MB)', button: 'GIF banao',
+  options: [
+    { id: 'start', label: 'Shuru (second se)', type: 'number', value: 0, min: 0, step: 0.5 },
+    { id: 'dur', label: 'Length (seconds, max 20)', type: 'number', value: 5, min: 0.5, max: 20, step: 0.5 },
+    { id: 'fps', label: 'FPS (4 se 20)', type: 'number', value: 10, min: 4, max: 20 },
+    { id: 'w', label: 'Width', type: 'select', choices: [['320', '320 px (chhota)'], ['480', '480 px'], ['640', '640 px'], ['800', '800 px (bada)']], value: '480' }
+  ],
+  note: SERVER_NOTE + ' Lambi ya badi GIF ka size bahut zyada ho jata hai, isliye chhota clip rakho.',
+  run: async (files, o, ctx) => {
+    const f = files[0], b = await apiPost('/api/gif', { start: o.start == null ? 0 : o.start, duration: o.dur == null ? 5 : o.dur, fps: o.fps == null ? 10 : o.fps, width: o.w }, f, ctx, 'GIF');
+    ctx.add(baseName(f.name) + '.gif', b);
+  }
+}));
 
 /* ---------- text & utility ---------- */
 add('word-counter', 'text', 'Word / Character Counter', '🔢', 'Words, characters aur sentences gino', root => {
@@ -844,7 +1069,31 @@ add('temp-mail', 'text', 'Temp Mail', '📧', 'Temporary email address, spam se 
     h('div', { class: 'note' }, 'Is address ko bank, sarkari ya zaroori accounts ke liye use mat karo. Ye temporary hai aur kabhi bhi band ho sakta hai. Service mail.tm ki API par chalti hai.'));
   return () => clearInterval(timer);
 });
-soon('url-shortener', 'text', 'URL Shortener', '🔗', 'Server chahiye, jaldi aayega');
+add('url-shortener', 'text', 'URL Shortener', '🔗', 'Lamba link chhota banao', root => {
+  const inp = h('input', { type: 'url', placeholder: 'https://example.com/bahut/lamba/link', autocomplete: 'off' });
+  const status = h('div', { class: 'status' }), res = h('div', { class: 'results' });
+  const go = async () => {
+    const url = inp.value.trim(); res.replaceChildren();
+    if (!url) { toast('Pehle link likho.'); return; }
+    btn.disabled = true; status.textContent = 'Short link ban raha hai...';
+    try {
+      let r;
+      try { r = await fetch(API_BASE + '/api/shorten', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) }); }
+      catch (e) { throw new Error('Server se connect nahi ho paya. Ye tool backend server par chalta hai. Check karo ki server chalu hai.'); }
+      let j = {}; try { j = await r.json(); } catch (e) { }
+      if (!r.ok) throw new Error(j.error || ([404, 405, 501, 502, 503].includes(r.status) ? 'Backend server is site ke saath connected nahi hai.' : 'Server error (' + r.status + ').'));
+      res.append(h('div', { class: 'box' }, h('b', {}, 'Aapka short link:'), h('div', { class: 'mono' }, j.short),
+        h('div', { class: 'actions', style: 'margin-top:10px' },
+          h('button', { class: 'btn primary sm', onclick: () => { (navigator.clipboard ? navigator.clipboard.writeText(j.short) : Promise.reject()).then(() => toast('Copied'), () => toast('Copy nahi hua, link ko select karke copy karo.')); } }, 'Copy'),
+          h('a', { class: 'btn sm', href: j.short, target: '_blank', rel: 'noopener' }, 'Open'))));
+    } catch (e) { res.append(h('div', { class: 'err' }, 'Error: ' + e.message)); }
+    status.textContent = ''; btn.disabled = false;
+  };
+  const btn = h('button', { class: 'btn primary', onclick: go }, 'Short link banao');
+  inp.onkeydown = e => { if (e.key === 'Enter') go(); };
+  root.append(h('label', {}, 'Lamba link', inp), h('div', { class: 'actions' }, btn), status, res,
+    h('div', { class: 'note' }, 'Link aapke server ke database me save hota hai. Dusre log ke dhokhe ya galat kaam ke liye is tool ka use mat karo.'));
+});
 soon('plagiarism', 'text', 'Plagiarism Checker', '🕵️', 'Server chahiye, jaldi aayega');
 
 /* ---------- AI (coming soon) ---------- */
@@ -880,7 +1129,7 @@ const SUGGEST = {
 function renderHome() {
   document.title = 'ToolNest - Free Online PDF, Image and File Tools';
   const input = h('input', { type: 'file', style: 'display:none' }), sugg = h('div', { class: 'suggest' });
-  const upl = h('div', { class: 'upl' }, h('div', { class: 'big' }, '📤'), h('b', {}, 'Apni file yaha daalo'), h('small', {}, 'Drag and drop karo ya click karke choose karo. File aapke device par hi process hogi.'), input);
+  const upl = h('div', { class: 'upl' }, h('div', { class: 'big' }, '📤'), h('b', {}, 'Apni file yaha daalo'), h('small', {}, 'Drag and drop karo ya click karke choose karo. Zyada tar tools me file aapke device par hi process hoti hai.'), input);
   const handle = f => {
     if (!f) return; const n = f.name.toLowerCase(), t = f.type;
     const k = /\.heic$|\.heif$/.test(n) ? 'heic' : t === 'application/pdf' || n.endsWith('.pdf') ? 'pdf' : t.startsWith('image/') ? 'image' : /^(audio|video)\//.test(t) ? 'media' : n.endsWith('.zip') ? 'zip' : null;
@@ -893,7 +1142,7 @@ function renderHome() {
 
   const hero = h('section', { class: 'hero' }, h('div', { class: 'wrap' },
     h('h1', {}, 'Sab kuch ek jagah. ', h('span', {}, 'PDF, Images aur Files')), h('p', { class: 'sub' }, 'Merge, compress, convert, sign, OCR aur bahut kuch. Free, fast aur private: zyada tar tools aapke browser me hi chalte hain.'),
-    upl, sugg, h('div', { class: 'trust' }, h('span', {}, '🔒 Files upload nahi hoti'), h('span', {}, '⚡ Instant processing'), h('span', {}, '🆓 Free to use'), h('span', {}, '📱 Mobile + Desktop'))));
+    upl, sugg, h('div', { class: 'trust' }, h('span', {}, '🔒 Zyada tar tools me files upload nahi hoti'), h('span', {}, '⚡ Instant processing'), h('span', {}, '🆓 Free to use'), h('span', {}, '📱 Mobile + Desktop'))));
 
   const grids = h('div', {}), search = h('input', { type: 'text', placeholder: 'Tool search karo... (e.g. merge, qr, emi)', oninput: e => { query = e.target.value.toLowerCase(); drawGrids(); } });
   const cats = h('div', { class: 'cats' });
@@ -916,7 +1165,7 @@ function renderHome() {
   const why = h('section', { class: 'blk', style: 'padding-top:0' }, h('div', { class: 'wrap' }, h('div', { class: 'sec-h' }, h('h2', {}, 'ToolNest kyun?')),
     h('div', { class: 'three' }, [['🛡️', 'Privacy first', 'PDF, image aur zip tools aapke browser me chalte hain. Files kisi server par upload nahi hoti.'], ['🧰', 'Ek hi jagah sab kuch', 'PDF, image, converters, calculators aur utilities ke liye alag alag sites nahi chahiye.'], ['🆓', 'Bilkul free', 'Na signup, na subscription, na download par paise.']].map(([e, t, d]) => h('div', { class: 'why' }, h('div', { class: 'e' }, e), h('h3', {}, t), h('p', {}, d))))));
   const faq = h('section', { class: 'blk', style: 'padding-top:0' }, h('div', { class: 'wrap' }, h('div', { class: 'sec-h' }, h('h2', {}, 'Aksar pooche jaane wale sawal')),
-    ...[['Kya ye sach me free hai?', 'Haan. Sabhi available tools free hain aur signup ki zarurat nahi.'], ['Meri files safe hain?', 'PDF, image, audio aur zip tools aapke device par hi chalte hain, isliye files upload nahi hoti. Sirf kuch features (currency rates, temp mail, OCR language data, AI background model) internet se data mangwate hain.'], ['Kitni badi file chal sakti hai?', 'Limit aapke device ki memory par depend karti hai. Bahut badi files (500 MB+) par browser slow ya fail ho sakta hai.'], ['PDF to Word me layout kyu nahi aata?', 'Ye basic text extraction hai. Tables, images aur exact layout ke liye server wala converter chahiye, jo aage add kiya ja sakta hai.'], ['Compress PDF me text select kyu nahi hota?', 'Browser me compress karne ke liye pages ko image bana kar dobara PDF banaya jata hai. Isse size kam hota hai par text select nahi hota.']].map(([q, a]) => h('details', {}, h('summary', {}, q), h('p', {}, a)))));
+    ...[['Kya ye sach me free hai?', 'Haan. Sabhi available tools free hain aur signup ki zarurat nahi.'], ['Meri files safe hain?', 'PDF, image, audio aur zip tools aapke device par hi chalte hain, isliye files upload nahi hoti. Sirf Word/Excel/PPT to PDF, PDF password, Video Compressor, GIF Maker, URL Shortener aur server wala Compress PDF file ko server par bhejte hain; processing ke baad file server se delete ho jati hai. Kuch features (currency rates, temp mail, OCR language data, AI background model) internet se data mangwate hain.'], ['Kitni badi file chal sakti hai?', 'Limit aapke device ki memory par depend karti hai. Bahut badi files (500 MB+) par browser slow ya fail ho sakta hai.'], ['PDF to Word me layout kyu nahi aata?', 'Ye basic text extraction hai. Tables, images aur exact layout ke liye alag server wala converter chahiye, jo aage add kiya ja sakta hai. Tables ke liye PDF to Excel tool use karo.'], ['Compress PDF me text select kyu nahi hota?', 'Browser method me pages ko image bana kar dobara PDF banaya jata hai, isse text select nahi hota. Server method (default) me text select hota rahta hai.']].map(([q, a]) => h('details', {}, h('summary', {}, q), h('p', {}, a)))));
   app.replaceChildren(hero, toolsSec, how, why, faq);
 }
 
