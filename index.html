@@ -234,6 +234,13 @@ function sharpenCanvas(c) {
   }
   ctx.putImageData(dst, 0, 0);
 }
+function unsharpCanvas(c, amount, radius) {
+  const w = c.width, hh = c.height, ctx = c.getContext('2d'), b = document.createElement('canvas'); b.width = w; b.height = hh;
+  const bc = b.getContext('2d'); bc.filter = 'blur(' + radius + 'px)'; bc.drawImage(c, 0, 0);
+  const s = ctx.getImageData(0, 0, w, hh), bl = bc.getImageData(0, 0, w, hh), d = s.data, e = bl.data;
+  for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) { const v = d[i + k] + amount * (d[i + k] - e[i + k]); d[i + k] = v < 0 ? 0 : v > 255 ? 255 : v; }
+  ctx.putImageData(s, 0, 0); b.width = b.height = 0;
+}
 async function procImage(file, o) {
   const bmp = await createImageBitmap(file);
   let sw = bmp.width, sh = bmp.height, sx = 0, sy = 0;
@@ -252,8 +259,15 @@ async function procImage(file, o) {
   ctx.save(); ctx.translate(c.width / 2, c.height / 2); ctx.rotate(rot * Math.PI / 180);
   ctx.scale(o.flip === 'h' ? -1 : 1, o.flip === 'v' ? -1 : 1);
   if (o.filter) ctx.filter = o.filter;
-  ctx.drawImage(bmp, sx, sy, sw, sh, -tw / 2, -th / 2, tw, th); ctx.restore();
+  if (o.steps && tw > sw * 2) {
+    /* bade upscale ko 2x ke steps me karo: smooth aur kam blocky */
+    let cur = document.createElement('canvas'); cur.width = Math.round(sw); cur.height = Math.round(sh);
+    cur.getContext('2d').drawImage(bmp, sx, sy, sw, sh, 0, 0, cur.width, cur.height);
+    while (cur.width * 2 < tw) { const n = document.createElement('canvas'); n.width = cur.width * 2; n.height = cur.height * 2; const nc = n.getContext('2d'); nc.imageSmoothingQuality = 'high'; nc.drawImage(cur, 0, 0, n.width, n.height); cur = n; }
+    ctx.drawImage(cur, 0, 0, cur.width, cur.height, -tw / 2, -th / 2, tw, th); ctx.restore();
+  } else { ctx.drawImage(bmp, sx, sy, sw, sh, -tw / 2, -th / 2, tw, th); ctx.restore(); }
   if (o.sharpen) sharpenCanvas(c);
+  if (o.unsharp) unsharpCanvas(c, o.unsharp.amount, o.unsharp.radius);
   if (o.wm && o.wm.text) {
     const size = Math.max(14, Math.round(c.width * o.wm.size / 100));
     ctx.save(); ctx.globalAlpha = o.wm.opacity; ctx.font = 'bold ' + size + 'px sans-serif'; ctx.fillStyle = '#fff';
@@ -769,6 +783,15 @@ add('pdf-lock', 'pdf', 'PDF Password Protect / Remove', '🔒', 'PDF par passwor
 }));
 soon('pdf-enhance', 'pdf', 'PDF Enhancer', '✨', 'AI chahiye, jaldi aayega');
 
+/* ---------- AI background removal (shared) ---------- */
+let _bgMod = null;
+async function cutout(file, status) {
+  if (!_bgMod) { status('AI model load ho raha hai...'); _bgMod = await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.5.5/+esm'); }
+  /* progress callback ko void return karna zaroori hai (library check karti hai) */
+  const progress = (key, cur, tot) => { try { if (tot) status('AI model: ' + Math.round(cur / tot * 100) + '%'); } catch (e) { } };
+  return await _bgMod.removeBackground(file, { progress });
+}
+
 /* ---------- image tools ---------- */
 const imgTool = (options, map, suffix) => fileTool({
   accept: 'image/*', multiple: true, hint: 'JPG, PNG, WebP, GIF, BMP', options, button: 'Start',
@@ -804,23 +827,73 @@ add('image-adjust', 'image', 'Blur / Sharpen / Brightness', '🎚️', 'Brightne
 add('image-watermark', 'image', 'Add Watermark to Image', '💧', 'Image par text watermark lagao', imgTool(
   [{ id: 't', label: 'Watermark text', value: '© My Name' }, { id: 'pos', label: 'Position', type: 'select', choices: [['br', 'Neeche right'], ['center', 'Beech me (tirchha)']] }, { id: 'sz', label: 'Size (%)', type: 'range', min: 2, max: 15, value: 5 }, { id: 'op', label: 'Opacity (%)', type: 'range', min: 10, max: 100, value: 70 }],
   o => ({ wm: { text: o.t, pos: o.pos, size: o.sz, opacity: o.op / 100 }, q: .92 }), '-watermarked'));
-add('passport-photo', 'image', 'Passport Photo Maker', '🪪', 'Photo ko passport / ID size me crop karo', imgTool(
-  [{ id: 'sz', label: 'Size', type: 'select', choices: [['413x531', '35×45 mm (India / UK / EU)'], ['600x600', '2×2 inch (US)'], ['390x480', '33×42 mm'], ['354x472', '30×40 mm']] }, { id: 'bg', label: 'Background', type: 'color', value: '#ffffff' }],
-  o => { const [w, hh] = o.sz.split('x').map(Number); return { cropRatio: w / hh, outW: w, outH: hh, bg: o.bg, fmt: 'image/jpeg', q: .95 }; }, '-passport'));
-add('image-enhancer', 'image', 'Image Upscaler / Enhancer', '✨', 'Image bada karo aur sharp banao', imgTool(
-  [{ id: 's', label: 'Scale', type: 'select', choices: [['2', '2x'], ['3', '3x'], ['4', '4x']] }, { id: 'sh', label: 'Sharpen', type: 'checkbox', value: true }],
-  o => ({ scale: +o.s, sharpen: o.sh, fmt: 'image/png' }), '-enhanced'));
-T[T.length - 1].note = 'Basic';
+const PP_SIZES = [['413x531', '35×45 mm (India / UK / EU)'], ['600x600', '2×2 inch (US)'], ['390x480', '33×42 mm'], ['354x472', '30×40 mm']];
+/* cutout (alpha) image me se sir ki jagah nikalo */
+function personBox(img) {
+  const k = Math.min(1, 400 / Math.max(img.width, img.height)), w = Math.max(1, Math.round(img.width * k)), hh = Math.max(1, Math.round(img.height * k));
+  const c = document.createElement('canvas'); c.width = w; c.height = hh; const cx = c.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0, w, hh);
+  const d = cx.getImageData(0, 0, w, hh).data, L = new Array(hh).fill(-1), R = new Array(hh).fill(-1);
+  let top = -1, bot = -1;
+  for (let y = 0; y < hh; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 128) { if (L[y] < 0) L[y] = x; R[y] = x; }
+  /* chhote noise rows hatao: row tabhi maano jab 3% width ho */
+  const minW = Math.max(2, w * .03);
+  for (let y = 0; y < hh; y++) if (L[y] >= 0 && R[y] - L[y] >= minW) { if (top < 0) top = y; bot = y; }
+  if (top < 0) return null;
+  const ph = bot - top + 1, lim = top + Math.max(4, Math.round(ph * .25));
+  let hw = 0, hl = w, hr = 0;
+  for (let y = top; y <= Math.min(lim, bot); y++) if (L[y] >= 0) { const wd = R[y] - L[y]; if (wd > hw) { hw = wd; hl = L[y]; hr = R[y]; } }
+  return { top: top / k, bot: (bot + 1) / k, headW: hw / k, cx: (hl + hr) / 2 / k };
+}
+function passportLayout(box, ratio, imgW, imgH) {
+  /* head ki height ~ 1.3 x head width; head photo ki ~64% height le */
+  const headH = Math.min(box.headW * 1.3, (box.bot - box.top)), cropH = headH / .64;
+  const cropW = cropH * ratio, top = box.top - cropH * .10, left = box.cx - cropW / 2;
+  return { left, top, cropW, cropH };
+}
+add('passport-photo', 'image', 'Passport Photo Maker', '🪪', 'Photo me person ko center karke passport size banao, background color badlo', fileTool({
+  accept: 'image/*', multiple: true, hint: 'JPG, PNG, WebP', button: 'Passport photo banao',
+  options: [
+    { id: 'sz', label: 'Size', type: 'select', choices: PP_SIZES },
+    { id: 'bg', label: 'Background color', type: 'color', value: '#ffffff' },
+    { id: 'ai', label: 'AI se background hatao aur person par focus karo', type: 'checkbox', value: true }
+  ],
+  note: 'AI mode me pehli baar model (40-80 MB) download hota hai, internet chahiye. Photo seedhi (front-facing) aur sir se kandhe tak saaf ho to best result aata hai. AI band karoge to sirf beech se crop hoga aur background nahi badlega. Official form ke liye size / rules ek baar check kar lena.',
+  run: async (files, o, ctx) => {
+    const [W, H] = o.sz.split('x').map(Number); let i = 0;
+    for (const f of files) {
+      ctx.status('Photo ' + (++i) + ' / ' + files.length + '...');
+      const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+      g.fillStyle = o.bg || '#fff'; g.fillRect(0, 0, W, H);
+      let src = null, box = null;
+      if (o.ai) { src = await createImageBitmap(await cutout(f, ctx.status)); box = personBox(src); if (!box) throw new Error('Photo me person nahi mila. Saaf photo try karo ya AI band karke dekho.'); }
+      if (box) {
+        const L = passportLayout(box, W / H, src.width, src.height), k = W / L.cropW;
+        g.drawImage(src, -L.left * k, -L.top * k, src.width * k, src.height * k);
+      } else {
+        const bmp = await createImageBitmap(f), r = W / H; let sw = bmp.width, sh = bmp.height, sx = 0, sy = 0;
+        if (sw / sh > r) { const nw = sh * r; sx = (sw - nw) / 2; sw = nw; } else { const nh = sw / r; sy = (sh - nh) / 2; sh = nh; }
+        g.drawImage(bmp, sx, sy, sw, sh, 0, 0, W, H);
+      }
+      const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .95));
+      ctx.add(baseName(f.name) + '-passport.jpg', blob, fmtSize(f.size) + ' → ' + fmtSize(blob.size) + ' (' + W + '×' + H + ')');
+    }
+  }
+}));
+add('image-enhancer', 'image', 'Image Upscaler / Enhancer', '✨', 'Image bada karo, sharp aur saaf banao', imgTool(
+  [{ id: 's', label: 'Scale (size kitna bada)', type: 'select', choices: [['2', '2x'], ['3', '3x'], ['4', '4x']] },
+   { id: 'lv', label: 'Enhance level', type: 'select', choices: [['1', 'Halka'], ['2', 'Medium'], ['3', 'Strong']], value: '2' },
+   { id: 'tone', label: 'Colour / contrast thoda better karo', type: 'checkbox', value: true }],
+  o => { const L = +o.lv; return { scale: +o.s, steps: true, filter: o.tone ? 'contrast(' + (1 + .04 * L) + ') saturate(' + (1 + .05 * L) + ') brightness(1.02)' : '', unsharp: { amount: [0, .7, 1.2, 1.8][L], radius: [0, 1.2, 1.6, 2][L] }, fmt: 'image/png' }; }, '-enhanced'));
+T[T.length - 1].note = 'Browser-based enhance: image ka size (pixels) badhta hai aur sharpness / colour improve hote hain. Ye AI nahi hai, isliye dhundhli photo me nayi detail nahi aa sakti. Result dekhne ke liye zoom karke original se compare karo.';
 
 add('bg-remover', 'image', 'Background Remover', '🪄', 'AI se image ka background hatao', fileTool({
   accept: 'image/*', multiple: true, hint: 'JPG, PNG, WebP', button: 'Remove background',
   note: 'Beta: pehli baar AI model (lagbhag 40-80 MB) download hota hai, isliye wait karna padega. Output transparent PNG hota hai.',
   run: async (files, o, ctx) => {
-    ctx.status('AI model load ho raha hai...');
-    const mod = await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.5.5/+esm'); let i = 0;
+    let i = 0;
     for (const f of files) {
-      ctx.status('Image ' + (++i) + ' / ' + files.length + ' process ho rahi hai...');
-      const b = await mod.removeBackground(f, { progress: (k, cur, tot) => ctx.status('Download / process: ' + Math.round(cur / tot * 100) + '%') });
+      ctx.status('Image ' + (++i) + ' / ' + files.length + ': AI model load / process ho raha hai...');
+      const b = await cutout(f, ctx.status);
       ctx.add(baseName(f.name) + '-nobg.png', b);
     }
   }
@@ -869,21 +942,39 @@ add('unit-converter', 'convert', 'Unit Converter', '📏', 'Length, weight, temp
   root.append(h('div', { class: 'opts' }, h('label', {}, 'Category', cat), h('label', {}, 'Value', val), h('label', {}, 'From', from), h('label', {}, 'To', to)), out); calc();
 });
 
-add('currency-converter', 'convert', 'Currency Converter', '💱', 'Live exchange rates (ECB)', root => {
+const CUR_FALLBACK = 'USD,INR,EUR,GBP,AED,AUD,CAD,SGD,JPY,CNY,CHF,SAR,NZD,ZAR,THB,MYR,HKD,KRW,SEK,NOK,DKK,PHP,IDR,TRY,BRL,MXN,RUB,PKR,BDT,LKR,NPR,QAR,KWD,OMR,BHD'.split(',');
+async function getJSON(urls) {
+  let last;
+  for (const u of urls) {
+    try {
+      const ac = new AbortController(), t = setTimeout(() => ac.abort(), 9000);
+      const r = await fetch(u, { signal: ac.signal }); clearTimeout(t);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return await r.json();
+    } catch (e) { last = e; }
+  }
+  throw last || new Error('fail');
+}
+add('currency-converter', 'convert', 'Currency Converter', '💱', 'Live exchange rates', root => {
   const from = h('select'), to = h('select'), amt = h('input', { type: 'number', value: 100, step: 'any' }), out = h('div', { class: 'box', style: 'display:none' });
+  const fill = (codes, names) => { [from, to].forEach(s => { s.replaceChildren(); codes.forEach(k => s.append(h('option', { value: k }, names && names[k] ? k + ' - ' + names[k] : k))); }); from.value = 'USD'; to.value = 'INR'; };
+  const rate = async (f, t) => {
+    try { const r = await getJSON(['https://api.frankfurter.dev/v1/latest?base=' + f + '&symbols=' + t, 'https://api.frankfurter.app/latest?from=' + f + '&to=' + t]); if (r.rates && r.rates[t]) return { v: r.rates[t], date: r.date, src: 'ECB' }; } catch (e) { }
+    const r = await getJSON(['https://open.er-api.com/v6/latest/' + f]);
+    if (r.rates && r.rates[t]) return { v: r.rates[t], date: (r.time_last_update_utc || '').slice(0, 16), src: 'open.er-api.com' };
+    throw new Error('no rate');
+  };
   root.append(h('div', { class: 'opts' }, h('label', {}, 'Amount', amt), h('label', {}, 'From', from), h('label', {}, 'To', to)),
     h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: async () => {
       out.style.display = 'block'; out.textContent = 'Rate la raha hu...';
       try {
         if (from.value === to.value) { out.textContent = amt.value + ' ' + from.value + ' = ' + amt.value + ' ' + to.value; return; }
-        const r = await fetch('https://api.frankfurter.app/latest?amount=' + encodeURIComponent(amt.value) + '&from=' + from.value + '&to=' + to.value).then(x => { if (!x.ok) throw 0; return x.json(); });
-        out.replaceChildren(amt.value + ' ' + from.value + ' = ', h('b', {}, r.rates[to.value].toLocaleString('en-IN', { maximumFractionDigits: 4 }) + ' ' + to.value), h('br'), h('small', {}, 'Rate date: ' + r.date + ' (ECB reference rates, working days par update hote hain)'));
-      } catch (e) { out.textContent = 'Rate nahi mil paya. Internet check karo ya baad me try karo.'; }
+        const r = await rate(from.value, to.value), n = +amt.value;
+        out.replaceChildren(amt.value + ' ' + from.value + ' = ', h('b', {}, (n * r.v).toLocaleString('en-IN', { maximumFractionDigits: 4 }) + ' ' + to.value), h('br'), h('small', {}, '1 ' + from.value + ' = ' + r.v.toLocaleString('en-IN', { maximumFractionDigits: 6 }) + ' ' + to.value + ' | Rate date: ' + r.date + ' (' + r.src + ', din me ek baar update hota hai)'));
+      } catch (e) { out.textContent = 'Rate nahi mil paya. Internet check karo ya baad me try karo. (Saved HTML file se khologe to kuch browsers network block karte hain, website link se kholo.)'; }
     } }, 'Convert')), out);
-  fetch('https://api.frankfurter.app/currencies').then(r => r.json()).then(cur => {
-    Object.entries(cur).forEach(([k, v]) => { [from, to].forEach(s => s.append(h('option', { value: k }, k + ' - ' + v))); });
-    from.value = 'USD'; to.value = 'INR';
-  }).catch(() => { out.style.display = 'block'; out.textContent = 'Currency list load nahi hui. Internet check karo.'; });
+  fill(CUR_FALLBACK);
+  getJSON(['https://api.frankfurter.dev/v1/currencies', 'https://api.frankfurter.app/currencies']).then(cur => fill(Object.keys(cur), cur)).catch(() => { /* fallback list already bhari hai */ });
 });
 
 add('video-to-mp3', 'convert', 'Video to MP3', '🎵', 'Video se audio nikalo (MP3)', fileTool({
@@ -1044,8 +1135,8 @@ add('gst-calculator', 'text', 'GST Calculator', '🧾', 'GST add ya remove karo'
 }));
 
 add('temp-mail', 'text', 'Temp Mail', '📧', 'Temporary email address, spam se bacho', root => {
-  let token = null, timer = null;
-  const api = async (p, opt) => { const r = await fetch('https://api.mail.tm' + p, opt); if (!r.ok) throw new Error('Server error ' + r.status); return r.status === 204 ? null : r.json(); };
+  let token = null, timer = null, base = 'https://api.mail.tm';
+  const api = async (p, opt) => { const r = await fetch(base + p, opt); if (!r.ok) throw new Error('Server error ' + r.status); return r.status === 204 ? null : r.json(); };
   const rnd = n => { const a = new Uint8Array(n); crypto.getRandomValues(a); return [...a].map(v => 'abcdefghijklmnopqrstuvwxyz0123456789'[v % 36]).join(''); };
   const addr = h('div', { class: 'box mono', style: 'font-size:1.1rem;display:none' }), list = h('div', {}), view = h('div', {}), err = h('div', { class: 'err', style: 'display:none' });
   const auth = () => ({ headers: { Authorization: 'Bearer ' + token } });
@@ -1058,15 +1149,21 @@ add('temp-mail', 'text', 'Temp Mail', '📧', 'Temporary email address, spam se 
   };
   const make = async () => {
     err.style.display = 'none'; clearInterval(timer);
+    const bases = ['https://api.mail.tm', 'https://api.mail.gw']; let lastErr = null;
+    for (const b of bases) {
+    base = b;
     try {
       const dom = (await api('/domains'))['hydra:member'][0].domain, address = rnd(10) + '@' + dom, pw = rnd(16), j = { 'Content-Type': 'application/json' };
       await api('/accounts', { method: 'POST', headers: j, body: JSON.stringify({ address, password: pw }) });
       token = (await api('/token', { method: 'POST', headers: j, body: JSON.stringify({ address, password: pw }) })).token;
       addr.style.display = 'block'; addr.replaceChildren(address, ' ', h('button', { class: 'btn sm', onclick: () => { navigator.clipboard.writeText(address); toast('Copied'); } }, 'Copy')); view.replaceChildren(); await refresh(); timer = setInterval(refresh, 10000);
-    } catch (e) { err.style.display = 'block'; err.textContent = 'Temp mail service abhi available nahi hai (' + e.message + '). Thodi der baad try karo.'; }
+      return;
+    } catch (e) { lastErr = e; }
+    }
+    err.style.display = 'block'; err.textContent = 'Temp mail service abhi available nahi hai (' + (lastErr && lastErr.message) + '). Dono servers try kiye. Website link (Netlify) se kholo, saved file se aksar network block hota hai. Thodi der baad bhi try kar sakte ho.';
   };
   root.append(h('div', { class: 'actions', style: 'margin-top:0' }, h('button', { class: 'btn primary', onclick: make }, 'Naya temp email banao'), h('button', { class: 'btn', onclick: refresh }, 'Refresh')), err, addr, list, view,
-    h('div', { class: 'note' }, 'Is address ko bank, sarkari ya zaroori accounts ke liye use mat karo. Ye temporary hai aur kabhi bhi band ho sakta hai. Service mail.tm ki API par chalti hai.'));
+    h('div', { class: 'note' }, 'Is address ko bank, sarkari ya zaroori accounts ke liye use mat karo. Ye temporary hai aur kabhi bhi band ho sakta hai. Service mail.tm / mail.gw ki API par chalti hai.'));
   return () => clearInterval(timer);
 });
 add('url-shortener', 'text', 'URL Shortener', '🔗', 'Lamba link chhota banao', root => {
