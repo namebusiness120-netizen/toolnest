@@ -301,7 +301,12 @@ function unsharpCanvas(c, amount, radius) {
   const w = c.width, hh = c.height, ctx = c.getContext('2d'), b = document.createElement('canvas'); b.width = w; b.height = hh;
   const bc = b.getContext('2d'); bc.filter = 'blur(' + radius + 'px)'; bc.drawImage(c, 0, 0);
   const s = ctx.getImageData(0, 0, w, hh), bl = bc.getImageData(0, 0, w, hh), d = s.data, e = bl.data;
-  for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) { const v = d[i + k] + amount * (d[i + k] - e[i + k]); d[i + k] = v < 0 ? 0 : v > 255 ? 255 : v; }
+  /* sirf brightness (luma) sharpen karo, color same rakho: skin tone nahi badlega */
+  for (let i = 0; i < d.length; i += 4) {
+    const y = .299 * d[i] + .587 * d[i + 1] + .114 * d[i + 2], yb = .299 * e[i] + .587 * e[i + 1] + .114 * e[i + 2];
+    let dl = amount * (y - yb); dl = dl > 40 ? 40 : dl < -40 ? -40 : dl;       /* halo se bachne ke liye limit */
+    for (let k = 0; k < 3; k++) { const v = d[i + k] + dl; d[i + k] = v < 0 ? 0 : v > 255 ? 255 : v; }
+  }
   ctx.putImageData(s, 0, 0); b.width = b.height = 0;
 }
 async function procImage(file, o) {
@@ -312,6 +317,7 @@ async function procImage(file, o) {
   if (o.maxW && tw > o.maxW) { th = th * o.maxW / tw; tw = o.maxW; }
   if (o.w || o.h) { if (o.w && o.h) { tw = o.w; th = o.h; } else if (o.w) { th = th * o.w / tw; tw = o.w; } else { tw = tw * o.h / th; th = o.h; } }
   if (o.outW && o.outH) { tw = o.outW; th = o.outH; }
+  if (o.maxPx && tw * th > o.maxPx) { const k = Math.sqrt(o.maxPx / (tw * th)); tw *= k; th *= k; }
   tw = Math.round(tw); th = Math.round(th);
   if (tw * th > 64e6) throw new Error('Image bahut bada ho jayega. Kam scale ya size chuno.');
   const rot = (((o.rotate || 0) % 360) + 360) % 360, swap = rot === 90 || rot === 270;
@@ -844,7 +850,22 @@ add('pdf-lock', 'pdf', 'PDF Password Protect / Remove', '🔒', 'PDF par passwor
     ctx.add(baseName(f.name) + (lock ? '-locked.pdf' : '-unlocked.pdf'), b);
   }
 }));
-soon('pdf-enhance', 'pdf', 'PDF Enhancer', '✨', 'AI chahiye, jaldi aayega');
+add('pdf-enhance', 'pdf', 'PDF Enhancer', '✨', 'Scan ya photo wali PDF saaf karo, seedhi karo aur text searchable banao', fileTool({
+  ...PDF, button: 'PDF saaf karo', hint: 'Scanned / photo wali PDF (max 30 MB)',
+  options: [
+    { id: 'color', label: 'Style', type: 'select', value: 'gray', choices: [['gray', 'Gray (text ke liye best)'], ['bw', 'Kala-safed (sabse saaf text)'], ['keep', 'Colour rakho']] },
+    { id: 'mode', label: 'Text', type: 'select', value: 'clean', choices: [['clean', 'Sirf saaf karo'], ['ocr', 'Saaf karo + text searchable banao (OCR)']] },
+    { id: 'lang', label: 'OCR language', type: 'select', value: 'eng', choices: [['eng', 'English'], ['hin', 'Hindi'], ['eng+hin', 'English + Hindi']] },
+    { id: 'dpi', label: 'Quality', type: 'select', value: '200', choices: [['150', 'Normal (chhoti file)'], ['200', 'Achhi'], ['300', 'Best (badi file, der lagti hai)']] },
+    { id: 'maxPages', label: 'Max pages', type: 'number', value: 20, min: 1, max: 40 }
+  ],
+  note: SERVER_NOTE + ' Ye AI nahi hai: kaagaz ki roshni barabar karta hai, tedhi scan seedhi karta hai, text gehra aur saaf karta hai. Sirf scan ya photo wali PDF ke liye hai. Normal (digital) PDF ko ye image banakar dobara banata hai, isliye uska original text kho sakta hai (OCR se wapas aa jata hai). Color photo wali PDF ke liye "Colour rakho" chuno.',
+  run: async (files, o, ctx) => {
+    const f = files[0], n = Math.max(1, Math.min(40, Math.round(o.maxPages || 20)));
+    const b = await apiPost('/api/pdf-enhance', { color: o.color, mode: o.mode, lang: o.lang, dpi: o.dpi, maxPages: n }, f, ctx, 'Enhance');
+    ctx.add(baseName(f.name) + '-enhanced.pdf', b, fmtSize(f.size) + ' → ' + fmtSize(b.size) + ' (pehle ' + n + ' pages tak)');
+  }
+}));
 
 /* ---------- AI background removal (shared) ---------- */
 let _bgMod = null;
@@ -967,9 +988,10 @@ add('passport-photo', 'image', 'Passport Photo Maker', '🪪', 'Photo me person 
 add('image-enhancer', 'image', 'Image Upscaler / Enhancer', '✨', 'Image bada karo, sharp aur saaf banao', imgTool(
   [{ id: 's', label: 'Scale (size kitna bada)', type: 'select', choices: [['2', '2x'], ['3', '3x'], ['4', '4x']] },
    { id: 'lv', label: 'Enhance level', type: 'select', choices: [['1', 'Halka'], ['2', 'Medium'], ['3', 'Strong']], value: '2' },
-   { id: 'tone', label: 'Colour / contrast thoda better karo', type: 'checkbox', value: true }],
-  o => { const L = +o.lv; return { scale: +o.s, steps: true, filter: o.tone ? 'contrast(' + (1 + .04 * L) + ') saturate(' + (1 + .05 * L) + ') brightness(1.02)' : '', unsharp: { amount: [0, .7, 1.2, 1.8][L], radius: [0, 1.2, 1.6, 2][L] }, fmt: 'image/png' }; }, '-enhanced'));
-T[T.length - 1].note = 'Browser-based enhance: image ka size (pixels) badhta hai aur sharpness / colour improve hote hain. Ye AI nahi hai, isliye dhundhli photo me nayi detail nahi aa sakti. Result dekhne ke liye zoom karke original se compare karo.';
+   { id: 'fmt', label: 'Output', type: 'select', choices: [['image/jpeg', 'JPG (chhoti file, photo ke liye best)'], ['image/png', 'PNG (badi file)']], value: 'image/jpeg' },
+   { id: 'tone', label: 'Halka contrast badhao (color same rahega)', type: 'checkbox', value: false }],
+  o => { const L = +o.lv; return { scale: +o.s, steps: true, filter: o.tone ? 'contrast(' + (1 + .02 * L) + ')' : '', unsharp: { amount: [0, .7, 1.2, 1.8][L], radius: [0, 1.2, 1.6, 2][L] }, maxPx: 20e6, fmt: o.fmt, q: .95 }; }, '-enhanced'));
+T[T.length - 1].note = 'Bahut badi photo me output ~20 megapixel par ruk jata hai, taaki phone hang na ho. Browser-based enhance: image ka size (pixels) badhta hai aur sharpness / colour improve hote hain. Ye AI nahi hai, isliye dhundhli photo me nayi detail nahi aa sakti. Result dekhne ke liye zoom karke original se compare karo.';
 
 add('bg-remover', 'image', 'Background Remover', '🪄', 'AI se image ka background hatao', fileTool({
   accept: 'image/*', multiple: true, hint: 'JPG, PNG, WebP', button: 'Remove background',

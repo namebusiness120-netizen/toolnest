@@ -19,6 +19,7 @@ netlify.toml      Netlify par server ka code chhupane ke liye
 | Word / Excel / PPT to PDF | `POST /api/office-to-pdf` | LibreOffice |
 | PDF Password lagao / hatao | `POST /api/pdf-lock`, `/api/pdf-unlock` | qpdf |
 | Compress PDF (server method) | `POST /api/compress-pdf` | Ghostscript |
+| PDF Enhancer (scan saaf + OCR) | `POST /api/pdf-enhance` | poppler + ImageMagick + tesseract |
 | Video Compressor | `POST /api/video-compress` | ffmpeg |
 | GIF Maker | `POST /api/gif` | ffmpeg |
 | URL Shortener | `POST /api/shorten`, `GET /s/:code` | SQLite |

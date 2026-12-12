@@ -8,7 +8,7 @@ echo "==> System tools install ho rahe hain (5-10 minute lag sakte hain)..."
 sudo apt-get update
 sudo apt-get install -y --no-install-recommends \
   libreoffice-writer libreoffice-calc libreoffice-impress \
-  qpdf ghostscript ffmpeg \
+  qpdf ghostscript ffmpeg poppler-utils imagemagick tesseract-ocr tesseract-ocr-eng tesseract-ocr-hin \
   fonts-liberation fonts-dejavu-core fonts-noto-core
 
 echo "==> Node modules install ho rahe hain..."

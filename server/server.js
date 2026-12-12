@@ -8,6 +8,7 @@
  *   POST /api/pdf-lock        file, password                               -> PDF   (qpdf)
  *   POST /api/pdf-unlock      file, password                               -> PDF   (qpdf)
  *   POST /api/compress-pdf    file, level = low|mid|high                   -> PDF   (Ghostscript)
+ *   POST /api/pdf-enhance     file, mode = clean|ocr, dpi, color = keep|gray|bw, lang  -> PDF (poppler + ImageMagick + tesseract)
  *   POST /api/video-compress  file, quality = small|balanced|good, height  -> MP4   (ffmpeg)
  *   POST /api/gif             file, start, duration, fps, width            -> GIF   (ffmpeg)
  *   POST /api/shorten         JSON { url }                                 -> JSON  (SQLite)
@@ -64,7 +65,10 @@ const TOOL_CHECKS = {
   soffice: ['soffice', ['--version']],
   qpdf: ['qpdf', ['--version']],
   gs: ['gs', ['--version']],
-  ffmpeg: ['ffmpeg', ['-version']]
+  ffmpeg: ['ffmpeg', ['-version']],
+  pdftoppm: ['pdftoppm', ['-v']],
+  convert: ['convert', ['-version']],
+  tesseract: ['tesseract', ['--version']]
 };
 function toolStatus() {
   const out = {};
@@ -251,6 +255,23 @@ app.post('/api/compress-pdf', heavyLimit, needTool('gs'), newJob, uploader(['.pd
   // if compression made it bigger, give the original back
   const [a, b] = await Promise.all([fsp.stat(req.file.path), fsp.stat(out)]);
   sendResult(res, b.size < a.size ? out : req.file.path, 'application/pdf');
+}));
+
+/* ---------- PDF Enhancer (scan cleanup + optional OCR) ---------- */
+const { enhancePdf } = require('./enhance');
+const needTools = names => (req, res, next) => {
+  let i = 0;
+  const step = e => { if (e) return next(e); if (i >= names.length) return next(); needTool(names[i++])(req, res, step); };
+  step();
+};
+const needOcr = (req, res, next) => (req.body && req.body.mode === 'ocr' ? needTool('tesseract')(req, res, next) : next());
+app.post('/api/pdf-enhance', heavyLimit, needTools(['pdftoppm', 'convert', 'qpdf']), newJob, uploader(['.pdf'], 30), needOcr, wrap(async (req, res) => {
+  const b = req.body || {}, ocr = b.mode === 'ocr';
+  const r = await mediaQueue.run(() => enhancePdf({
+    input: req.file.path, workDir: req.jobDir, mode: ocr ? 'ocr' : 'clean', dpi: b.dpi, color: b.color, lang: b.lang,
+    maxPages: Math.round(clamp(b.maxPages, 1, 40, 20)), run
+  }).catch(e => { if (e.r) throw fail(e.tool || 'enhance', e.r); throw e; }));
+  sendResult(res, r.out, 'application/pdf');
 }));
 
 /* ---------- Video compress ---------- */

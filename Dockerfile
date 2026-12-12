@@ -9,7 +9,7 @@ FROM node:22-bookworm-slim
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
       libreoffice-writer libreoffice-calc libreoffice-impress \
-      qpdf ghostscript ffmpeg \
+      qpdf ghostscript ffmpeg poppler-utils imagemagick tesseract-ocr tesseract-ocr-eng tesseract-ocr-hin \
       fonts-liberation fonts-dejavu-core fonts-noto-core \
       ca-certificates \
     && rm -rf /var/lib/apt/lists/*
