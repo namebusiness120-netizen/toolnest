@@ -5,22 +5,31 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ToolNest - Free Online PDF, Image and File Tools</title>
 <meta name="description" content="ToolNest: free online PDF tools, image tools, converters, calculators and more. Merge, split, compress PDF, convert images, QR codes and temp mail. Files are processed in your browser.">
+<script>(function(){var t=null;try{t=localStorage.getItem('tn-theme')}catch(e){}if(!t){t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'}document.documentElement.setAttribute('data-theme',t)})();</script>
 <style>
-:root{--ink:#0e1330;--muted:#5b6485;--bg:#f6f7fc;--card:#fff;--line:#e6e9f5;--p:#5b4bff;--p2:#8a5cff;--shadow:0 10px 30px rgba(31,36,90,.08);--r:16px}
+:root{--ink:#0e1330;--muted:#5b6485;--bg:#f6f7fc;--card:#fff;--line:#e6e9f5;--p:#5b4bff;--p2:#8a5cff;--shadow:0 10px 30px rgba(31,36,90,.08);--r:16px;
+--soft:#eef0fb;--soft2:#fafaff;--soft3:#f3f4ff;--hov:#f0f0ff;--inp:#fff;--nav:rgba(255,255,255,.82);--dz:#c9cdf2;--errbg:#ffecec;--errfg:#a11;--cs:#e6e9f5;
+--c-pdf:#ffe9e9;--c-image:#e6f2ff;--c-convert:#e5f9ec;--c-text:#fff3dc;--c-ai:#f0e8ff;--betabg:#fff3dc;--betafg:#a15c00;--cardhov:#cfd3f5}
+:root[data-theme=dark]{color-scheme:dark;--ink:#e8eaf8;--muted:#9aa3c7;--bg:#0b0e1f;--card:#151a33;--line:#262c4f;--p:#8b7dff;--p2:#a67cff;--shadow:0 10px 30px rgba(0,0,0,.45);
+--soft:#1e2445;--soft2:#12162c;--soft3:#1a2040;--hov:#1d2347;--inp:#0f1328;--nav:rgba(11,14,31,.82);--dz:#3a4274;--errbg:#3a1620;--errfg:#ffb4bf;--cs:#262c4f;
+--c-pdf:#3a1d27;--c-image:#162c47;--c-convert:#163a28;--c-text:#3b2f14;--c-ai:#2c2150;--betabg:#3b2f14;--betafg:#ffc266;--cardhov:#3a4274}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
 a{color:inherit;text-decoration:none}
 .wrap{max-width:1160px;margin:0 auto;padding:0 20px}
 /* header */
-.top{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.82);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.top{position:sticky;top:0;z-index:50;background:var(--nav);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
 .bar{display:flex;align-items:center;justify-content:space-between;height:66px}
 .logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.25rem;letter-spacing:-.02em}
 .logo i{display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:linear-gradient(135deg,var(--p),var(--p2));color:#fff;font-style:normal;font-size:1.1rem}
 .links{display:flex;gap:6px}
 .links a{padding:8px 14px;border-radius:999px;font-weight:600;font-size:.93rem;color:var(--muted);cursor:pointer}
-.links a:hover{background:#eef0fb;color:var(--ink)}
-@media(max-width:760px){.links{display:none}}
+.links a:hover{background:var(--soft);color:var(--ink)}
+
+.bar .right{display:flex;align-items:center;gap:6px}
+.theme{border:1px solid var(--line);background:var(--card);color:var(--ink);width:40px;height:40px;border-radius:50%;font-size:1.15rem;cursor:pointer;display:grid;place-items:center;padding:0}
+.theme:hover{background:var(--soft)}
 /* hero */
 .hero{background:radial-gradient(900px 420px at 85% -10%,rgba(138,92,255,.55),transparent),radial-gradient(700px 400px at 0% 110%,rgba(91,75,255,.45),transparent),linear-gradient(135deg,#0b0f2e,#1b1d58 60%,#2d2399);color:#fff;padding:64px 0 76px;text-align:center}
 .hero h1{font-size:clamp(2rem,5vw,3.4rem);line-height:1.1;margin:0 0 14px;letter-spacing:-.03em}
@@ -34,7 +43,7 @@ a{color:inherit;text-decoration:none}
 .suggest{max-width:760px;margin:20px auto 0;display:none}
 .suggest.show{display:block}
 .suggest p{margin:0 0 10px;color:#dfe3ff}
-.chip{display:inline-block;margin:4px;padding:9px 16px;border-radius:999px;background:#fff;color:var(--ink);font-weight:600;font-size:.92rem;cursor:pointer;border:0;transition:.15s}
+.chip{display:inline-block;margin:4px;padding:9px 16px;border-radius:999px;background:#fff;color:#0e1330;font-weight:600;font-size:.92rem;cursor:pointer;border:0;transition:.15s}
 .chip:hover{transform:translateY(-2px);box-shadow:0 8px 18px rgba(0,0,0,.25)}
 .trust{display:flex;flex-wrap:wrap;gap:10px 26px;justify-content:center;margin-top:30px;color:#c9cffa;font-size:.92rem}
 /* sections */
@@ -43,29 +52,29 @@ section.blk{padding:56px 0}
 .sec-h h2{font-size:clamp(1.5rem,3vw,2.1rem);margin:0 0 8px;letter-spacing:-.02em}
 .sec-h p{margin:0;color:var(--muted)}
 .finder{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:center;margin-bottom:26px}
-.finder input{flex:1 1 260px;max-width:420px;padding:13px 18px;border:1px solid var(--line);border-radius:999px;font-size:1rem;background:#fff;box-shadow:var(--shadow)}
-.cats button{border:1px solid var(--line);background:#fff;padding:9px 16px;border-radius:999px;margin:3px;font-weight:600;cursor:pointer;color:var(--muted);font-size:.9rem}
-.cats button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.finder input{flex:1 1 260px;max-width:420px;padding:13px 18px;border:1px solid var(--line);border-radius:999px;font-size:1rem;background:var(--inp);color:var(--ink);box-shadow:var(--shadow)}
+.cats button{border:1px solid var(--line);background:var(--card);padding:9px 16px;border-radius:999px;margin:3px;font-weight:600;cursor:pointer;color:var(--muted);font-size:.9rem}
+.cats button.on{background:var(--p);color:#fff;border-color:var(--p)}
 .cat-t{display:flex;align-items:center;gap:10px;margin:34px 0 14px;font-size:1.25rem;font-weight:800}
 .cat-t small{font-weight:600;color:var(--muted);font-size:.85rem}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
 .card{position:relative;display:flex;gap:14px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;transition:.18s;box-shadow:0 2px 6px rgba(31,36,90,.04)}
-a.card:hover{transform:translateY(-3px);box-shadow:var(--shadow);border-color:#cfd3f5}
+a.card:hover{transform:translateY(-3px);box-shadow:var(--shadow);border-color:var(--cardhov)}
 .card.soon{opacity:.62;cursor:not-allowed}
 .card .ic{flex:none;width:46px;height:46px;border-radius:13px;display:grid;place-items:center;font-size:1.4rem}
-.c-pdf{background:#ffe9e9}.c-image{background:#e6f2ff}.c-convert{background:#e5f9ec}.c-text{background:#fff3dc}.c-ai{background:#f0e8ff}
+.c-pdf{background:var(--c-pdf)}.c-image{background:var(--c-image)}.c-convert{background:var(--c-convert)}.c-text{background:var(--c-text)}.c-ai{background:var(--c-ai)}
 .card b{display:block;font-size:1rem}
 .card span.d{display:block;color:var(--muted);font-size:.86rem;margin-top:2px}
-.badge{position:absolute;top:10px;right:10px;font-size:.68rem;font-weight:700;background:#eef0fb;color:var(--p);padding:3px 8px;border-radius:999px}
-.badge.beta{background:#fff3dc;color:#a15c00}
+.badge{position:absolute;top:10px;right:10px;font-size:.68rem;font-weight:700;background:var(--soft);color:var(--p);padding:3px 8px;border-radius:999px}
+.badge.beta{background:var(--betabg);color:var(--betafg)}
 /* steps / why */
 .three{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px}
-.step,.why{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:24px;box-shadow:0 2px 6px rgba(31,36,90,.04)}
+.step,.why{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:24px;box-shadow:0 2px 6px rgba(31,36,90,.04)}
 .step .n{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,var(--p),var(--p2));color:#fff;font-weight:800;margin-bottom:12px}
 .why .e{font-size:1.8rem}
 .step h3,.why h3{margin:6px 0}
 .step p,.why p{margin:0;color:var(--muted)}
-details{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 20px;margin:10px auto;max-width:780px}
+details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 20px;margin:10px auto;max-width:780px}
 summary{cursor:pointer;font-weight:700}
 details p{color:var(--muted);margin:10px 0 0}
 /* tool page */
@@ -76,57 +85,103 @@ details p{color:var(--muted);margin:10px 0 0}
 .thead .ic{width:60px;height:60px;border-radius:17px;display:grid;place-items:center;font-size:1.9rem;flex:none}
 .thead h1{margin:0;font-size:1.7rem;letter-spacing:-.02em}
 .thead p{margin:2px 0 0;color:var(--muted)}
-.toolbox{background:#fff;border:1px solid var(--line);border-radius:20px;padding:26px;box-shadow:var(--shadow)}
-.dropzone{border:2px dashed #c9cdf2;border-radius:16px;background:#fafaff;text-align:center;padding:30px 16px;cursor:pointer;transition:.15s}
-.dropzone:hover,.dropzone.over{background:#f0f0ff;border-color:var(--p)}
+.toolbox{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:26px;box-shadow:var(--shadow)}
+.dropzone{border:2px dashed var(--dz);border-radius:16px;background:var(--soft2);text-align:center;padding:30px 16px;cursor:pointer;transition:.15s}
+.dropzone:hover,.dropzone.over{background:var(--hov);border-color:var(--p)}
 .dropzone .dz-ic{font-size:2rem}
 .dropzone b{display:block}
 .dropzone span{color:var(--muted);font-size:.88rem}
-.fchip{display:inline-block;margin:10px 6px 0 0;padding:6px 12px;background:#eef0fb;border-radius:999px;font-size:.85rem;word-break:break-all}
+.fchip{display:inline-block;margin:10px 6px 0 0;padding:6px 12px;background:var(--soft);border-radius:999px;font-size:.85rem;word-break:break-all}
 .opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 16px;margin-top:8px}
 label{display:block;margin-top:14px;font-weight:600;font-size:.9rem}
-input[type=text],input[type=password],input[type=url],input[type=number],input[type=date],input[type=color],select,textarea,input[type=file]{display:block;width:100%;margin-top:6px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font-size:1rem;font-family:inherit;background:#fff;color:var(--ink)}
+input[type=text],input[type=password],input[type=url],input[type=number],input[type=date],input[type=color],select,textarea,input[type=file]{display:block;width:100%;margin-top:6px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font-size:1rem;font-family:inherit;background:var(--inp);color:var(--ink)}
 input[type=range]{display:block;width:100%;margin-top:10px}
 input[type=color]{height:44px;padding:4px}
 textarea{resize:vertical}
 label.chk{display:flex;align-items:center;gap:8px;font-weight:500}
-.btn{border:0;border-radius:12px;padding:12px 22px;font-size:1rem;font-weight:700;cursor:pointer;background:#eef0fb;color:var(--ink);transition:.15s}
+.btn{border:0;border-radius:12px;padding:12px 22px;font-size:1rem;font-weight:700;cursor:pointer;background:var(--soft);color:var(--ink);transition:.15s}
 .btn:hover{filter:brightness(.97)}
 .btn.primary{background:linear-gradient(135deg,var(--p),var(--p2));color:#fff;box-shadow:0 8px 20px rgba(91,75,255,.3)}
 .btn.sm{padding:8px 14px;font-size:.88rem}
 .btn:disabled{opacity:.6;cursor:wait}
 .actions{margin-top:20px;display:flex;gap:10px;flex-wrap:wrap}
 .status{margin-top:12px;color:var(--p);font-weight:600;min-height:1.2em}
-.err{margin-top:14px;padding:12px 14px;background:#ffecec;color:#a11;border-radius:10px}
+.err{margin-top:14px;padding:12px 14px;background:var(--errbg);color:var(--errfg);border-radius:10px}
 .note{margin-top:14px;color:var(--muted);font-size:.85rem}
 .results{margin-top:10px}
 .rrow{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
 .rrow .rname{flex:1;min-width:0;word-break:break-all}
 .rrow small{display:block;color:var(--muted)}
 .thumb{width:48px;height:48px;border-radius:8px;object-fit:cover;background:#eee}
-.box{margin-top:16px;padding:16px;background:#f3f4ff;border-radius:12px;line-height:1.8}
+.box{margin-top:16px;padding:16px;background:var(--soft3);border-radius:12px;line-height:1.8}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 @media(max-width:600px){.two{grid-template-columns:1fr}}
 canvas.sig{border:1px solid var(--line);border-radius:10px;background:#fff;touch-action:none;width:100%;max-width:340px;height:auto;cursor:crosshair;display:block;margin-top:6px}
 .mono{font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
-.mail{padding:12px;border:1px solid var(--line);border-radius:10px;margin-top:8px;cursor:pointer;background:#fff}
-.mail:hover{background:#f7f7ff}
-pre.body{white-space:pre-wrap;word-break:break-word;background:#fafaff;border:1px solid var(--line);border-radius:10px;padding:14px;max-height:360px;overflow:auto}
+.mail{padding:12px;border:1px solid var(--line);border-radius:10px;margin-top:8px;cursor:pointer;background:var(--card)}
+.mail:hover{background:var(--hov)}
+pre.body{white-space:pre-wrap;word-break:break-word;background:var(--soft2);border:1px solid var(--line);border-radius:10px;padding:14px;max-height:360px;overflow:auto}
 .sw{width:56px;height:56px;border-radius:12px;border:1px solid var(--line);display:inline-block;vertical-align:middle;margin-right:10px}
 .related{margin-top:36px}
 .related h3{margin:0 0 12px}
-footer.foot{background:#0b0f2e;color:#aab1e0;padding:40px 0;margin-top:30px;font-size:.9rem}
+footer.foot{background:#070920;color:#aab1e0;padding:40px 0;margin-top:30px;font-size:.9rem}
 footer.foot b{color:#fff}
-#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(30px);background:#0e1330;color:#fff;padding:12px 20px;border-radius:12px;opacity:0;pointer-events:none;transition:.25s;z-index:99}
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(30px);background:#0e1330;color:#fff;border:1px solid #3a4274;padding:12px 20px;border-radius:12px;opacity:0;pointer-events:none;transition:.25s;z-index:99}
 #toast.on{opacity:1;transform:translateX(-50%)}
+
+/* ---- responsive: phone / tablet / laptop ---- */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+img,canvas,video{max-width:100%}
+.top{padding-top:env(safe-area-inset-top)}
+@media(max-width:760px){
+  .bar{flex-wrap:wrap;height:auto;padding:8px 0 6px;row-gap:4px}
+  .bar .right{display:contents}
+  .logo{order:1;font-size:1.15rem}
+  .theme{order:2;margin-left:auto}
+  .links{order:3;width:100%;overflow-x:auto;white-space:nowrap;gap:4px;padding-bottom:2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .links::-webkit-scrollbar{display:none}
+  .links a{flex:none;padding:7px 13px;font-size:.88rem;background:var(--soft)}
+  .wrap{padding:0 16px}
+  .hero{padding:40px 0 48px}
+  .upl{padding:26px 14px}
+  section.blk{padding:38px 0}
+  .toolpage{padding:20px 16px 48px}
+  .toolbox{padding:18px;border-radius:16px}
+  .thead{gap:12px}.thead .ic{width:50px;height:50px;font-size:1.6rem;border-radius:14px}.thead h1{font-size:1.35rem}
+  .grid{grid-template-columns:1fr}
+  .actions .btn{flex:1 1 auto}
+  .rrow{flex-wrap:wrap}
+  .rrow .rname{flex:1 1 60%}
+  .cats{display:flex;overflow-x:auto;white-space:nowrap;justify-content:flex-start;padding-bottom:4px;scrollbar-width:none}
+  .cats button{flex:none}
+  .cats::-webkit-scrollbar{display:none}
+  #toast{max-width:calc(100vw - 32px);text-align:center}
+}
+@media(min-width:761px) and (max-width:1024px){
+  .wrap{padding:0 24px}
+  .grid{grid-template-columns:repeat(2,1fr)}
+  .toolpage{max-width:760px}
+}
+@media(min-width:1025px){
+  .grid{grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}
+  .toolpage{max-width:900px}
+}
+@media(min-width:1500px){ .wrap{max-width:1320px} }
+@media(pointer:coarse){
+  .btn,.cats button,.chip,select,input[type=text],input[type=number],input[type=url],input[type=password],input[type=date]{min-height:44px}
+  label.chk{min-height:44px}
+  input[type=checkbox]{width:22px;height:22px}
+}
+@media(hover:none){a.card:hover{transform:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
 <header class="top"><div class="wrap bar">
   <a class="logo" href="#/"><i>✦</i>ToolNest</a>
-  <nav class="links">
+  <div class="right"><nav class="links">
     <a data-go="pdf">PDF Tools</a><a data-go="image">Image Tools</a><a data-go="convert">Converters</a><a data-go="text">Utilities</a><a data-go="ai">AI Tools</a>
-  </nav>
+  </nav><button class="theme" id="themeBtn" type="button" aria-label="Day / Night mode badlo" title="Day / Night mode"></button></div>
 </div></header>
 
 <div id="app"></div>
@@ -137,6 +192,14 @@ footer.foot b{color:#fff}
 </div></footer>
 <div id="toast"></div>
 
+<script>
+(function () {
+  const b = document.getElementById('themeBtn'), root = document.documentElement;
+  const paint = () => { const d = root.getAttribute('data-theme') === 'dark'; b.textContent = d ? '☀️' : '🌙'; b.title = d ? 'Day mode' : 'Night mode'; };
+  b.onclick = () => { const n = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'; root.setAttribute('data-theme', n); try { localStorage.setItem('tn-theme', n); } catch (e) { } paint(); };
+  paint();
+})();
+</script>
 <script>
 /* Backend server ka address.
    - Agar site usi server se khul rahi hai jo backend chalata hai (Codespaces, Railway, Render, VPS), isse khali rehne do.
@@ -792,6 +855,28 @@ async function cutout(file, status) {
   return await _bgMod.removeBackground(file, { progress });
 }
 
+/* cutout ke kinare (edges) smooth karo aur halo / fringe kam karo. level 0-3, shrink 0-2 px jaisa */
+function refineCutout(bmp, level, shrink) {
+  const w = bmp.width, hh = bmp.height, c = document.createElement('canvas'); c.width = w; c.height = hh;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bmp, 0, 0);
+  if (!level && !shrink) return c;
+  const src = g.getImageData(0, 0, w, hh), m = document.createElement('canvas'); m.width = w; m.height = hh;
+  const mg = m.getContext('2d', { willReadFrequently: true }), mi = mg.createImageData(w, hh);
+  for (let i = 0; i < src.data.length; i += 4) { const a = src.data[i + 3]; mi.data[i] = mi.data[i + 1] = mi.data[i + 2] = a; mi.data[i + 3] = 255; }
+  mg.putImageData(mi, 0, 0);
+  const b = document.createElement('canvas'); b.width = w; b.height = hh; const bg = b.getContext('2d', { willReadFrequently: true });
+  const sc = Math.max(1, Math.max(w, hh) / 900);                 /* bade image me blur bhi bada */
+  bg.filter = 'blur(' + (level * .9 * sc) + 'px)'; bg.drawImage(m, 0, 0);
+  const bl = bg.getImageData(0, 0, w, hh).data, gain = level ? 1.6 + level * .6 : 1, mid = 128 + (shrink || 0) * 28;
+  for (let i = 0; i < src.data.length; i += 4) {
+    let a = level ? bl[i] : src.data[i + 3];
+    a = (a - mid) * gain + 128; a = a < 0 ? 0 : a > 255 ? 255 : a;
+    src.data[i + 3] = Math.min(a, src.data[i + 3] + (level ? 40 : 0));   /* zyada fail na ho */
+  }
+  g.putImageData(src, 0, 0); m.width = m.height = b.width = b.height = 0;
+  return c;
+}
+
 /* ---------- image tools ---------- */
 const imgTool = (options, map, suffix) => fileTool({
   accept: 'image/*', multiple: true, hint: 'JPG, PNG, WebP, GIF, BMP', options, button: 'Start',
@@ -865,7 +950,7 @@ add('passport-photo', 'image', 'Passport Photo Maker', '🪪', 'Photo me person 
       const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
       g.fillStyle = o.bg || '#fff'; g.fillRect(0, 0, W, H);
       let src = null, box = null;
-      if (o.ai) { src = await createImageBitmap(await cutout(f, ctx.status)); box = personBox(src); if (!box) throw new Error('Photo me person nahi mila. Saaf photo try karo ya AI band karke dekho.'); }
+      if (o.ai) { src = refineCutout(await createImageBitmap(await cutout(f, ctx.status)), 1, 0); box = personBox(src); if (!box) throw new Error('Photo me person nahi mila. Saaf photo try karo ya AI band karke dekho.'); }
       if (box) {
         const L = passportLayout(box, W / H, src.width, src.height), k = W / L.cropW;
         g.drawImage(src, -L.left * k, -L.top * k, src.width * k, src.height * k);
@@ -895,6 +980,41 @@ add('bg-remover', 'image', 'Background Remover', '🪄', 'AI se image ka backgro
       ctx.status('Image ' + (++i) + ' / ' + files.length + ': AI model load / process ho raha hai...');
       const b = await cutout(f, ctx.status);
       ctx.add(baseName(f.name) + '-nobg.png', b);
+    }
+  }
+}), { beta: true });
+
+add('bg-changer', 'image', 'Background Changer', '🎨', 'Person ya product ka background badlo: color, gradient ya apni photo', fileTool({
+  accept: 'image/*', multiple: true, hint: 'JPG, PNG, WebP', button: 'Background badlo',
+  options: [
+    { id: 'mode', label: 'Naya background', type: 'select', value: 'color', choices: [['color', 'Solid color'], ['grad', 'Gradient'], ['photo', 'Meri photo (neeche choose karo)'], ['none', 'Transparent (PNG)']] },
+    { id: 'c1', label: 'Color / Gradient start', type: 'color', value: '#2f6bff' },
+    { id: 'c2', label: 'Gradient end', type: 'color', value: '#9b5cff' },
+    { id: 'edge', label: 'Kinare smooth (0 = original)', type: 'range', min: 0, max: 3, value: 1 },
+    { id: 'shrink', label: 'Kinare ka halo kam karo (0-2)', type: 'range', min: 0, max: 2, value: 0 },
+    { id: 'fmt', label: 'Output', type: 'select', choices: [['image/png', 'PNG (best quality)'], ['image/jpeg', 'JPG (chhoti file)']] }
+  ],
+  extra: () => {
+    const f = h('input', { type: 'file', accept: 'image/*' });
+    return { el: h('label', {}, 'Background photo (sirf "Meri photo" me)', f), get: () => f.files[0] || null };
+  },
+  note: 'Pehli baar AI model (40-80 MB) download hota hai. Photo jitni saaf ho, result utna accha. Baal ke kinare par halo dikhe to "halo kam karo" badhao. Kinare bahut kate lage to smooth kam karo.',
+  run: async (files, o, ctx) => {
+    if (o.mode === 'photo' && !o.extra) throw new Error('"Meri photo" chuna hai, background photo bhi choose karo.');
+    const bgBmp = o.mode === 'photo' ? await createImageBitmap(o.extra) : null; let i = 0;
+    for (const f of files) {
+      ctx.status('Photo ' + (++i) + ' / ' + files.length + ': AI process ho raha hai...');
+      const fg = refineCutout(await createImageBitmap(await cutout(f, ctx.status)), +o.edge, +o.shrink);
+      const W = fg.width, H = fg.height, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+      const jpg = o.fmt === 'image/jpeg' && o.mode !== 'none';
+      if (o.mode === 'color') { g.fillStyle = o.c1; g.fillRect(0, 0, W, H); }
+      else if (o.mode === 'grad') { const gr = g.createLinearGradient(0, 0, W * .6, H); gr.addColorStop(0, o.c1); gr.addColorStop(1, o.c2); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
+      else if (o.mode === 'photo') { const r = Math.max(W / bgBmp.width, H / bgBmp.height), bw = bgBmp.width * r, bh = bgBmp.height * r; g.drawImage(bgBmp, (W - bw) / 2, (H - bh) / 2, bw, bh); }
+      else if (jpg) { g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); }
+      g.drawImage(fg, 0, 0);
+      const type = o.mode === 'none' ? 'image/png' : o.fmt, blob = await new Promise(r => c.toBlob(r, type, .95));
+      ctx.add(baseName(f.name) + '-newbg.' + (type === 'image/png' ? 'png' : 'jpg'), blob, fmtSize(f.size) + ' → ' + fmtSize(blob.size) + ' (' + W + '×' + H + ')');
+      c.width = c.height = 0;
     }
   }
 }), { beta: true });
@@ -1219,7 +1339,7 @@ function toolCard(t) {
 
 const SUGGEST = {
   pdf: ['pdf-to-jpg', 'compress-pdf', 'merge-pdf', 'split-pdf', 'rotate-pdf', 'organize-pdf', 'watermark-pdf', 'sign-pdf', 'ocr', 'pdf-to-word'],
-  image: ['image-to-pdf', 'image-converter', 'image-compressor', 'image-resizer', 'image-cropper', 'bg-remover', 'image-watermark', 'image-enhancer', 'passport-photo', 'ocr'],
+  image: ['image-to-pdf', 'image-converter', 'image-compressor', 'image-resizer', 'image-cropper', 'bg-remover', 'bg-changer', 'image-watermark', 'image-enhancer', 'passport-photo', 'ocr'],
   heic: ['heic-to-jpg'], media: ['video-to-mp3', 'audio-converter'], zip: ['unzip']
 };
 
