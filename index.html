@@ -180,7 +180,7 @@ img,canvas,video{max-width:100%}
 <header class="top"><div class="wrap bar">
   <a class="logo" href="#/"><i>✦</i>ToolNest</a>
   <div class="right"><nav class="links">
-    <a data-go="pdf">PDF Tools</a><a data-go="image">Image Tools</a><a data-go="convert">Converters</a><a data-go="text">Utilities</a><a data-go="ai">AI Tools</a>
+    <a data-go="pdf">PDF Tools</a><a data-go="image">Image Tools</a><a data-go="convert">Converters</a><a data-go="text">Utilities</a>
   </nav><button class="theme" id="themeBtn" type="button" aria-label="Day / Night mode badlo" title="Day / Night mode"></button></div>
 </div></header>
 
@@ -1060,7 +1060,6 @@ add('color-picker', 'image', 'Image Color Picker', '🎨', 'Image par click kark
   if ('EyeDropper' in window) root.append(h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: async () => { try { show((await new EyeDropper().open()).sRGBHex); } catch (e) { } } }, '🖱️ Screen se color pick karo')));
 });
 
-soon('image-ai-gen', 'image', 'AI Image Generator', '🎭', 'API chahiye, jaldi aayega');
 
 /* ---------- converters ---------- */
 const UNITS = {
@@ -1385,16 +1384,90 @@ add('url-shortener', 'text', 'URL Shortener', '🔗', 'Lamba link chhota banao',
 });
 soon('plagiarism', 'text', 'Plagiarism Checker', '🕵️', 'Server chahiye, jaldi aayega');
 
-/* ---------- AI (coming soon) ---------- */
-soon('ai-bg', 'ai', 'AI Background Remover', '🪄', 'Image Tools me Beta me available hai');
 T[T.length - 1].soon = false; T[T.length - 1].alias = 'bg-remover';
-soon('ai-summarizer', 'ai', 'AI Text Summarizer', '📝', 'AI API chahiye');
-soon('ai-resume', 'ai', 'AI Resume Builder', '📄', 'AI API chahiye');
-soon('ai-grammar', 'ai', 'AI Grammar Checker', '✅', 'AI API chahiye');
-soon('ai-image', 'ai', 'AI Image Generator', '🎭', 'AI API chahiye');
+/* ---------- text tools (bina AI, sab browser me) ---------- */
+function summarize(text, n) {
+  const sents = (text.replace(/\s+/g, ' ').match(/[^.!?।]+(?:[.!?।]+(?=\s|$)|[.!?।]*)/g) || []).map(s => s.trim()).filter(Boolean)
+    .reduce((a, s) => { if (a.length && /\d\.$/.test(a[a.length - 1]) && /^\d/.test(s)) a[a.length - 1] += s; else a.push(s); return a; }, []);
+  const stop = new Set('the a an and or but of to in on at for with is are was were be been this that it as by from ka ki ke hai hain aur se me par ko है हैं और का की के से में पर को'.split(' '));
+  const words = s => (s.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) || []).filter(w => !stop.has(w));
+  const freq = new Map();
+  sents.forEach(s => words(s).forEach(w => freq.set(w, (freq.get(w) || 0) + 1)));
+  return sents.map((s, i) => { const w = words(s); return { s, i, score: w.reduce((t, x) => t + freq.get(x), 0) / Math.sqrt(w.length || 1) }; })
+    .sort((a, b) => b.score - a.score).slice(0, n).sort((a, b) => a.i - b.i).map(x => '• ' + x.s).join('\n');
+}
+function fixText(text) {
+  const spell = { teh: 'the', recieve: 'receive', seperate: 'separate', definately: 'definitely', occured: 'occurred', untill: 'until', wich: 'which', adress: 'address', beleive: 'believe', freind: 'friend', tommorow: 'tomorrow', goverment: 'government', enviroment: 'environment', dont: "don't", doesnt: "doesn't", didnt: "didn't", isnt: "isn't", thier: 'their', alot: 'a lot' };
+  let count = 0;
+  const rep = (s, re, f) => s.replace(re, (...a) => { const v = typeof f === 'function' ? f(...a) : f.replace(/\$(\d)/g, (_, i) => a[i]); if (v !== a[0]) count++; return v; });
+  let s = text;
+  s = rep(s, /[ \t]{2,}/g, ' ');
+  s = rep(s, /[ \t]+([,.!?;:।])/g, '$1');
+  s = rep(s, /([,;!?])(?=\p{L})/gu, '$1 ');
+  s = rep(s, /\b[a-z]+\b/gi, w => { const k = w.toLowerCase(); if (!Object.hasOwn(spell, k)) return w; const r = spell[k]; return w[0] === k[0] ? r : r[0].toUpperCase() + r.slice(1); });
+  s = rep(s, /\b(the|a|an|is|are|to|of|in|and) \1\b/gi, '$1');
+  s = rep(s, /(^|\s)i(?=\s|'|[,!?]|$)/g, '$1I');
+  s = rep(s, /(^|[.!?]\s+|\n)([a-z])/g, (m, a, b) => a + b.toUpperCase());
+  return { text: s, count };
+}
+const textTool = (label, extra, run) => root => {
+  const inp = h('textarea', { rows: 10, placeholder: 'Text yaha paste karo' });
+  const out = h('textarea', { rows: 10, readonly: 'readonly' });
+  const status = h('div', { class: 'status' });
+  root.append(h('label', {}, 'Aapka text', inp), ...(extra ? [extra] : []),
+    h('div', { class: 'actions' },
+      h('button', { class: 'btn primary', onclick: () => { if (!inp.value.trim()) return toast('Pehle text likho.'); run(inp.value, out, status); } }, label),
+      h('button', { class: 'btn', onclick: () => { if (out.value) navigator.clipboard.writeText(out.value).then(() => toast('Copy ho gaya'), () => toast('Copy nahi hua')); } }, 'Copy')),
+    status, h('label', {}, 'Result', out));
+};
+add('text-summarizer', 'text', 'Text Summarizer', '📝', 'Lambe text ke zaroori sentences nikalo', root => {
+  const n = h('input', { type: 'number', min: 1, max: 20, value: 5 });
+  textTool('Summarize karo', h('label', {}, 'Kitne sentences', n), (t, out, st) => {
+    out.value = summarize(t, Math.min(20, Math.max(1, parseInt(n.value, 10) || 5)));
+    st.textContent = 'Ye text ke hi zaroori sentences chunta hai.';
+  })(root);
+});
+add('grammar-checker', 'text', 'Grammar & Spelling Checker', '✅', 'English ki aam galtiyan theek karo', textTool('Check karo', null, (t, out, st) => {
+  const r = fixText(t); out.value = r.text;
+  st.textContent = r.count + ' sudhar kiye. Basic checker hai: sirf spacing, capital letters aur kuch aam spelling.';
+}));
+add('resume-builder', 'text', 'Resume Builder', '📄', 'Form bharo, PDF resume download karo', root => {
+  const F = [['name', 'Poora naam', 1], ['contact', 'Phone, email, city', 1], ['summary', 'Profile summary', 3], ['edu', 'Education', 4], ['exp', 'Experience', 5], ['skills', 'Skills', 3], ['extra', 'Projects / Languages', 3]];
+  const heads = { summary: 'PROFILE', edu: 'EDUCATION', exp: 'EXPERIENCE', skills: 'SKILLS', extra: 'PROJECTS / LANGUAGES' };
+  const el = {};
+  F.forEach(([k, label, rows]) => { el[k] = rows > 1 ? h('textarea', { rows }) : h('input', { type: 'text' }); root.append(h('label', {}, label, el[k])); });
+  const make = async () => {
+    if (!el.name.value.trim()) return toast('Naam likho.');
+    const all = F.map(([k]) => el[k].value).join('');
+    if (/[^\x20-\x7e\n\r\t\u00a0-\u00ff•–—‘’“”]/.test(all)) return toast('Resume PDF me abhi sirf English likho.');
+    try {
+      await loadLib('pdflib');
+      const { PDFDocument, StandardFonts } = PDFLib;
+      const doc = await PDFDocument.create();
+      const reg = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
+      let page = doc.addPage([595, 842]), y = 790;
+      const line = (t, f, size) => { if (y < 50) { page = doc.addPage([595, 842]); y = 790; } page.drawText(t, { x: 50, y, size, font: f }); y -= size * 1.45; };
+      const write = (text, f, size) => String(text).replace(/\t/g, ' ').split(/\r?\n/).forEach(par => {
+        let cur = '';
+        par.split(' ').forEach(word => {
+          const next = cur ? cur + ' ' + word : word;
+          if (f.widthOfTextAtSize(next, size) <= 495) { cur = next; return; }
+          if (cur) line(cur, f, size);
+          cur = word;
+          while (f.widthOfTextAtSize(cur, size) > 495) { let i = cur.length; while (f.widthOfTextAtSize(cur.slice(0, i), size) > 495) i--; line(cur.slice(0, i), f, size); cur = cur.slice(i); }
+        });
+        line(cur, f, size);
+      });
+      write(el.name.value.trim(), bold, 22); write(el.contact.value.trim(), reg, 11);
+      Object.keys(heads).forEach(k => { const v = el[k].value.trim(); if (!v) return; y -= 10; write(heads[k], bold, 12); write(v, reg, 11); });
+      download(new Blob([await doc.save()], { type: 'application/pdf' }), 'resume.pdf');
+    } catch (e) { console.error(e); toast('PDF nahi bana. Internet check karo.'); }
+  };
+  root.append(h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: make }, 'PDF download karo')));
+});
 
 /* ---------- UI ---------- */
-const CATS = [['pdf', '📕 PDF Tools'], ['image', '🖼️ Image Tools'], ['convert', '🔄 Converters'], ['text', '🧰 Text and Utility Tools'], ['ai', '🤖 AI Tools']];
+const CATS = [['pdf', '📕 PDF Tools'], ['image', '🖼️ Image Tools'], ['convert', '🔄 Converters'], ['text', '🧰 Text and Utility Tools']];
 const catName = k => CATS.find(c => c[0] === k)[1];
 const byId = id => T.find(t => t.id === id);
 const app = $('#app');
