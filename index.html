@@ -1239,13 +1239,63 @@ add('password-generator', 'text', 'Password Generator', '🔑', 'Strong random p
   const gen = () => { const s = sets.filter(x => x[0].checked).map(x => x[1]); if (!s.length) { out.textContent = 'Kam se kam ek option chuno.'; return; } const all = s.join(''), n = +L.value, a = new Uint32Array(n); crypto.getRandomValues(a); let p = [...a].map(v => all[v % all.length]); s.forEach((set, i) => { if (i < n) p[i] = set[crypto.getRandomValues(new Uint32Array(1))[0] % set.length]; }); for (let i = p.length - 1; i > 0; i--) { const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1);[p[i], p[j]] = [p[j], p[i]]; } out.textContent = p.join(''); };
   root.append(h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: gen }, 'Generate'), h('button', { class: 'btn', onclick: () => { navigator.clipboard.writeText(out.textContent); toast('Copied'); } }, 'Copy')), out); gen();
 });
-add('text-to-speech', 'text', 'Text to Speech', '🔊', 'Text ko awaaz me sunao', root => {
+add('text-to-speech', 'text', 'Text to Speech', '🔊', 'Text ko kisi bhi language me sunao', root => {
   if (!('speechSynthesis' in window)) { root.append('Aapka browser text to speech support nahi karta.'); return; }
-  const ta = h('textarea', { rows: 6, placeholder: 'Yaha text likho...' }), vs = h('select'), rate = h('input', { type: 'range', min: .5, max: 2, step: .1, value: 1 });
-  const load = () => { const v = speechSynthesis.getVoices(); vs.replaceChildren(...v.map((x, i) => h('option', { value: i }, x.name + ' (' + x.lang + ')'))); const hi = v.findIndex(x => /^hi/i.test(x.lang)); if (hi >= 0) vs.value = hi; };
+  const ta = h('textarea', { rows: 6, placeholder: 'Yaha text likho (kisi bhi language me)...' });
+  const lang = h('select'), vs = h('select'), rate = h('input', { type: 'range', min: .5, max: 2, step: .1, value: 1 });
+  const tr = h('input', { type: 'checkbox' }); tr.checked = true;
+  const shown = h('div', { class: 'note' });
+  let voices = [], run = 0;
+  const base = l => (l || '').toLowerCase().split(/[-_]/)[0];
+  let dn = null; try { dn = new Intl.DisplayNames(['en'], { type: 'language' }); } catch (e) { }
+  const lname = c => { try { return (dn && dn.of(c)) || c; } catch (e) { return c; } };
+  const TL = { fil: 'tl', nb: 'no', nn: 'no', iw: 'he', kok: 'gom', yue: 'zh-TW', cmn: 'zh-CN', zh: 'zh-CN', jv: 'jw' };
+  const split = (s, max) => { const out = []; let cur = ''; for (const p of (s.match(/[^.!?।\n]+[.!?।]*\s*|\n/g) || [s])) { if (cur && (cur + p).length > max) { out.push(cur); cur = ''; } cur += p; while (cur.length > max) { out.push(cur.slice(0, max)); cur = cur.slice(max); } } if (cur.trim()) out.push(cur); return out.filter(x => x.trim()); };
+  const fillVoices = () => { const c = lang.value; vs.replaceChildren(...voices.map((v, i) => [v, i]).filter(([v]) => base(v.lang) === c).map(([v, i]) => h('option', { value: i }, v.name + ' (' + v.lang.replace(/_/g, '-') + ')'))); };
+  const load = () => {
+    voices = speechSynthesis.getVoices(); if (!voices.length) return;
+    const cur = lang.value;
+    const codes = [...new Set(voices.map(v => base(v.lang)))].filter(Boolean).sort((a, b) => lname(a).localeCompare(lname(b)));
+    lang.replaceChildren(...codes.map(c => h('option', { value: c }, lname(c))));
+    lang.value = codes.includes(cur) ? cur : (codes.includes('hi') ? 'hi' : codes.includes('en') ? 'en' : codes[0]);
+    fillVoices();
+  };
+  lang.onchange = fillVoices;
   load(); speechSynthesis.onvoiceschanged = load;
-  root.append(h('label', {}, 'Text', ta), h('label', {}, 'Voice', vs), h('label', {}, 'Speed', rate), h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: () => { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(ta.value); const v = speechSynthesis.getVoices()[+vs.value]; if (v) { u.voice = v; u.lang = v.lang; } u.rate = +rate.value; speechSynthesis.speak(u); } }, '▶ Play'), h('button', { class: 'btn', onclick: () => speechSynthesis.cancel() }, '■ Stop')), h('div', { class: 'note' }, 'Awaaz aapke device ki installed voices se aati hai. Audio file download nahi hoti.'));
-  return () => speechSynthesis.cancel();
+  async function translate(text, to) {
+    const out = [];
+    for (const c of split(text, 400)) {
+      const q = encodeURIComponent(c);
+      const j = await getJSON(['https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=' + to + '&dt=t&q=' + q, 'https://api.mymemory.translated.net/get?q=' + q + '&langpair=autodetect|' + to]);
+      let t = '';
+      if (Array.isArray(j)) t = (j[0] || []).map(x => x[0] || '').join('');
+      else if (j && j.responseData && +j.responseStatus === 200) t = j.responseData.translatedText || '';
+      if (!t) throw new Error('empty');
+      out.push(t);
+    }
+    return out.join(' ');
+  }
+  const btn = h('button', { class: 'btn primary' }, '▶ Play');
+  btn.onclick = async () => {
+    const txt = ta.value.trim(); if (!txt) { toast('Pehle text likho'); return; }
+    const v = voices[+vs.value]; if (!v) { toast('Is language ki voice nahi mili'); return; }
+    speechSynthesis.cancel(); const id = ++run; let say = txt; shown.textContent = '';
+    if (tr.checked) {
+      btn.disabled = true; btn.textContent = 'Translate ho raha...';
+      try { say = await translate(txt, TL[lang.value] || lang.value); shown.textContent = 'Bola jayega: ' + say; }
+      catch (e) { toast('Translate nahi hua (net check karo). Original text bol raha hu.'); }
+      btn.disabled = false; btn.textContent = '▶ Play';
+      if (id !== run) return;
+    }
+    await new Promise(r => setTimeout(r, 60));
+    split(say, 180).forEach(part => {
+      const u = new SpeechSynthesisUtterance(part); u.voice = v; u.lang = v.lang; u.rate = +rate.value;
+      u.onerror = e => { if (e.error && !/canceled|interrupted/.test(e.error)) toast('Voice nahi chali (' + e.error + '). Phone Settings → Text-to-speech me is language ka voice data download karo.'); };
+      speechSynthesis.speak(u);
+    });
+  };
+  root.append(h('label', {}, 'Text', ta), h('label', {}, 'Language', lang), h('label', {}, 'Voice', vs), h('label', { class: 'chk' }, tr, 'Text ko is language me translate karke bolo (internet chahiye)'), h('label', {}, 'Speed', rate), h('div', { class: 'actions' }, btn, h('button', { class: 'btn', onclick: () => { run++; speechSynthesis.cancel(); } }, '■ Stop')), shown, h('div', { class: 'note' }, 'Voice sirf bolti hai, translate nahi karti. Isliye translate option on rakho, tabhi English text Hindi/Tamil/etc me bolega. Awaaz device ki installed voices se aati hai; kisi language ki voice na chale to phone Settings → Text-to-speech me uska voice data download karo.'));
+  return () => { run++; speechSynthesis.cancel(); };
 });
 
 add('age-calculator', 'text', 'Age Calculator', '🎂', 'Umar saal, mahine aur din me', calcTool({
