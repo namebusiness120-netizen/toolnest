@@ -1382,7 +1382,6 @@ add('url-shortener', 'text', 'URL Shortener', '🔗', 'Lamba link chhota banao',
   root.append(h('label', {}, 'Lamba link', inp), h('div', { class: 'actions' }, btn), status, res,
     h('div', { class: 'note' }, 'Link aapke server ke database me save hota hai. Dusre log ke dhokhe ya galat kaam ke liye is tool ka use mat karo.'));
 });
-soon('plagiarism', 'text', 'Plagiarism Checker', '🕵️', 'Server chahiye, jaldi aayega');
 
 T[T.length - 1].soon = false; T[T.length - 1].alias = 'bg-remover';
 /* ---------- text tools (bina AI, sab browser me) ---------- */
@@ -1410,6 +1409,29 @@ function fixText(text) {
   s = rep(s, /(^|[.!?]\s+|\n)([a-z])/g, (m, a, b) => a + b.toUpperCase());
   return { text: s, count };
 }
+/* gadbad capital (naMe, BEst) aur "friends name" jaisi galti */
+function preFix(text) {
+  const keep = new Set(['iPhone', 'iPad', 'iOS', 'macOS', 'eBay', 'YouTube', 'WhatsApp', 'JavaScript', 'GitHub', 'LinkedIn', 'PayPal', 'ToolNest', 'McDonald']);
+  const small = new Set('Is Am Are Was Were The A An And Or Of To In On At My Your His Her Name Best Good Very Friend Friends'.split(' '));
+  return text
+    .replace(/(?<![\p{L}\p{N}@._\/-])[A-Za-z]+(?![\p{L}\p{N}@_\/-]|\.\p{L})/gu, w => {
+      if (keep.has(w) || w === w.toUpperCase() || !/^.+[A-Z]/.test(w)) return w;
+      return w[0] + w.slice(1).toLowerCase();
+    })
+    .replace(/([a-z,] )([A-Z][a-z]*)\b/g, (m, a, w) => small.has(w) ? a + w.toLowerCase() : m)
+    .replace(/\b(my|his|her|your|our|their) ((?:best )?)(friend|brother|sister|father|mother|teacher)s name\b/gi, "$1 $2$3's name");
+}
+/* LanguageTool ke sujhav lagao; naam (Capital word) ki spelling mat badlo */
+function applyMatches(text, matches) {
+  let out = text, count = 0, limit = text.length;
+  [...matches].sort((a, b) => b.offset - a.offset).forEach(m => {
+    const end = m.offset + m.length, old = text.slice(m.offset, end), r = m.replacements && m.replacements[0];
+    const isName = m.rule && m.rule.issueType === 'misspelling' && /^[A-Z]/.test(old) && !/(^|[.!?]\s+|\n)$/.test(text.slice(0, m.offset));
+    if (!r || end > limit || isName) return;
+    out = out.slice(0, m.offset) + r.value + out.slice(end); limit = m.offset; count++;
+  });
+  return { text: out, count };
+}
 const textTool = (label, extra, run) => root => {
   const inp = h('textarea', { rows: 10, placeholder: 'Text yaha paste karo' });
   const out = h('textarea', { rows: 10, readonly: 'readonly' });
@@ -1427,13 +1449,76 @@ add('text-summarizer', 'text', 'Text Summarizer', '📝', 'Lambe text ke zaroori
     st.textContent = 'Ye text ke hi zaroori sentences chunta hai.';
   })(root);
 });
-add('grammar-checker', 'text', 'Grammar & Spelling Checker', '✅', 'English ki aam galtiyan theek karo', textTool('Check karo', null, (t, out, st) => {
-  const r = fixText(t); out.value = r.text;
-  st.textContent = r.count + ' sudhar kiye. Basic checker hai: sirf spacing, capital letters aur kuch aam spelling.';
-}));
+add('grammar-checker', 'text', 'Grammar & Spelling Checker', '✅', 'English grammar aur spelling theek karo', root => {
+  textTool('Check karo', null, async (t, out, st) => {
+    const first = fixText(preFix(t)).text;
+    out.value = ''; st.textContent = 'Check ho raha hai...';
+    try {
+      if (first.length > 15000) throw new Error('long');
+      const r = await fetch('https://api.languagetool.org/v2/check', { method: 'POST', body: new URLSearchParams({ text: first, language: 'en-US' }), signal: AbortSignal.timeout(20000) });
+      if (!r.ok) throw new Error(r.status);
+      const res = applyMatches(first, (await r.json()).matches);
+      out.value = res.text;
+      st.textContent = res.text === t ? 'Koi galti nahi mili.' : 'Sudhar ho gaya. Result ek baar padh lo.';
+    } catch (e) {
+      out.value = first;
+      st.textContent = 'Advanced check abhi nahi ho paya (internet, limit ya 15000 se lamba text). Sirf basic sudhar kiya.';
+    }
+  })(root);
+  root.append(h('div', { class: 'note' }, 'Check karne par aapka text LanguageTool ko bheja jata hai. Powered by ',
+    h('a', { href: 'https://languagetool.org', target: '_blank', rel: 'noopener' }, 'LanguageTool'), '.'));
+});
+async function resumePdf(PDFLib, v) {
+  const { PDFDocument, StandardFonts, rgb } = PDFLib;
+  const heads = { summary: 'PROFILE', edu: 'EDUCATION', exp: 'EXPERIENCE', skills: 'SKILLS', extra: 'PROJECTS / LANGUAGES' };
+  const doc = await PDFDocument.create();
+  const reg = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const blue = rgb(0.11, 0.23, 0.43), dark = rgb(0.13, 0.13, 0.15), white = rgb(1, 1, 1);
+  const wrap = (text, f, size, width) => {
+    const lines = [];
+    String(text).replace(/\t/g, ' ').trim().split(/\r?\n/).forEach(par => {
+      let cur = '';
+      par.split(' ').forEach(word => {
+        const next = cur ? cur + ' ' + word : word;
+        if (f.widthOfTextAtSize(next, size) <= width) { cur = next; return; }
+        if (cur) lines.push(cur);
+        cur = word;
+        while (f.widthOfTextAtSize(cur, size) > width) { let i = cur.length; while (f.widthOfTextAtSize(cur.slice(0, i), size) > width) i--; lines.push(cur.slice(0, i)); cur = cur.slice(i); }
+      });
+      lines.push(cur);
+    });
+    return lines;
+  };
+  const name = wrap(v.name, bold, 28, 495), contact = v.contact.trim() ? wrap(v.contact, reg, 12, 495) : [];
+  const headH = 62 + name.length * 34 + contact.length * 17;
+  const keys = Object.keys(heads).filter(k => v[k].trim());
+  /* kam content ho to bada font, taaki page bhara lage */
+  const height = size => keys.reduce((t, k) => t + size * 3.4 + wrap(v[k], reg, size, 495).length * size * 1.55, 0);
+  const room = 842 - headH - 70;
+  let size = 15; while (size > 10.5 && height(size) > room) size -= 0.5;
+  const gap = height(size) < room ? Math.min(34, (room - height(size)) / Math.max(1, keys.length)) : 0;
+
+  let page = doc.addPage([595, 842]);
+  page.drawRectangle({ x: 0, y: 842 - headH, width: 595, height: headH, color: blue });
+  let y = 842 - 58;
+  const centre = (t, f, s) => page.drawText(t, { x: (595 - f.widthOfTextAtSize(t, s)) / 2, y, size: s, font: f, color: white });
+  name.forEach(l => { centre(l, bold, 28); y -= 34; });
+  contact.forEach(l => { centre(l, reg, 12); y -= 17; });
+  y = 842 - headH - 38;
+  const need = h => { if (y - h < 40) { page = doc.addPage([595, 842]); y = 790; } };
+  keys.forEach(k => {
+    need(size * 4);
+    page.drawText(heads[k], { x: 50, y, size: size + 1, font: bold, color: blue });
+    y -= 8;
+    page.drawLine({ start: { x: 50, y }, end: { x: 545, y }, thickness: 1, color: blue });
+    y -= size * 1.55;
+    wrap(v[k], reg, size, 495).forEach(l => { need(0); page.drawText(l, { x: 50, y, size, font: reg, color: dark }); y -= size * 1.55; });
+    y -= size * 1.1 + gap;
+  });
+  return doc.save();
+}
 add('resume-builder', 'text', 'Resume Builder', '📄', 'Form bharo, PDF resume download karo', root => {
   const F = [['name', 'Poora naam', 1], ['contact', 'Phone, email, city', 1], ['summary', 'Profile summary', 3], ['edu', 'Education', 4], ['exp', 'Experience', 5], ['skills', 'Skills', 3], ['extra', 'Projects / Languages', 3]];
-  const heads = { summary: 'PROFILE', edu: 'EDUCATION', exp: 'EXPERIENCE', skills: 'SKILLS', extra: 'PROJECTS / LANGUAGES' };
   const el = {};
   F.forEach(([k, label, rows]) => { el[k] = rows > 1 ? h('textarea', { rows }) : h('input', { type: 'text' }); root.append(h('label', {}, label, el[k])); });
   const make = async () => {
@@ -1442,25 +1527,8 @@ add('resume-builder', 'text', 'Resume Builder', '📄', 'Form bharo, PDF resume 
     if (/[^\x20-\x7e\n\r\t\u00a0-\u00ff•–—‘’“”]/.test(all)) return toast('Resume PDF me abhi sirf English likho.');
     try {
       await loadLib('pdflib');
-      const { PDFDocument, StandardFonts } = PDFLib;
-      const doc = await PDFDocument.create();
-      const reg = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
-      let page = doc.addPage([595, 842]), y = 790;
-      const line = (t, f, size) => { if (y < 50) { page = doc.addPage([595, 842]); y = 790; } page.drawText(t, { x: 50, y, size, font: f }); y -= size * 1.45; };
-      const write = (text, f, size) => String(text).replace(/\t/g, ' ').split(/\r?\n/).forEach(par => {
-        let cur = '';
-        par.split(' ').forEach(word => {
-          const next = cur ? cur + ' ' + word : word;
-          if (f.widthOfTextAtSize(next, size) <= 495) { cur = next; return; }
-          if (cur) line(cur, f, size);
-          cur = word;
-          while (f.widthOfTextAtSize(cur, size) > 495) { let i = cur.length; while (f.widthOfTextAtSize(cur.slice(0, i), size) > 495) i--; line(cur.slice(0, i), f, size); cur = cur.slice(i); }
-        });
-        line(cur, f, size);
-      });
-      write(el.name.value.trim(), bold, 22); write(el.contact.value.trim(), reg, 11);
-      Object.keys(heads).forEach(k => { const v = el[k].value.trim(); if (!v) return; y -= 10; write(heads[k], bold, 12); write(v, reg, 11); });
-      download(new Blob([await doc.save()], { type: 'application/pdf' }), 'resume.pdf');
+      const v = Object.fromEntries(F.map(([k]) => [k, el[k].value.trim()]));
+      download(new Blob([await resumePdf(PDFLib, v)], { type: 'application/pdf' }), 'resume.pdf');
     } catch (e) { console.error(e); toast('PDF nahi bana. Internet check karo.'); }
   };
   root.append(h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: make }, 'PDF download karo')));

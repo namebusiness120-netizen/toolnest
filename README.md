@@ -73,4 +73,4 @@ Word/Excel/PPT 30 MB, PDF 50 MB, Video Compressor 200 MB, GIF video 100 MB. Har 
 
 ## Abhi bhi "Soon"
 
-Plagiarism Checker (internet search API chahiye) aur saare AI tools.
+Koi tool nahi. AI tools baad me add honge.
