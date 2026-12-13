@@ -10,6 +10,8 @@
 const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
+const { execFile } = require('child_process');
+const capture = (cmd, args) => new Promise(res => execFile(cmd, args, { timeout: 60000, maxBuffer: 4e6 }, (e, so) => res(e ? '' : String(so))));
 
 const DPIS = [150, 200, 300];
 const COLORS = ['keep', 'gray', 'bw'];
@@ -76,13 +78,14 @@ function flattenArgs(inFile, outFile, dpi) {
   /* paper ka rang / roshni barabar karo, kaagaz safed, text kala */
   return [inFile, '-auto-orient', '(', '+clone', '-blur', '0x' + Math.round(dpi / 10), ')', '-compose', 'divide_src', '-composite', '-level', '0%,88%', '-strip', '-quality', '95', outFile];
 }
-function finishArgs(inFile, outFile, color, angle) {
+function finishArgs(inFile, outFile, color, angle, up) {
   const a = [inFile, '-background', 'white'];
   if (angle) a.push('-rotate', String(angle), '+repage');
+  const us = up ? '0x1.4+2.2+0.02' : '0x1.1+1.2+0.02';          /* upscale hui image me zyada sharpen */
   if (color === 'bw') a.push('-colorspace', 'Gray', '-normalize', '-threshold', '75%');
-  else if (color === 'gray') a.push('-colorspace', 'Gray', '-normalize', '-unsharp', '0x1.1+1.0+0.02');
-  else a.push('-sigmoidal-contrast', '4,55%', '-unsharp', '0x1.1+1.0+0.02');
-  a.push('-strip', '-quality', '88', outFile);
+  else if (color === 'gray') a.push('-colorspace', 'Gray', '-normalize', '-sigmoidal-contrast', '5,50%', '-unsharp', us);
+  else a.push('-sigmoidal-contrast', '5,52%', '-unsharp', us);
+  a.push('-strip', '-quality', '90', outFile);
   return a;
 }
 
@@ -90,14 +93,32 @@ async function enhancePdf({ input, workDir, mode, dpi, color, lang, maxPages, ru
   dpi = DPIS.includes(+dpi) ? +dpi : 200; color = COLORS.includes(color) ? color : 'keep'; lang = LANGS[lang] || 'eng';
   const ocr = mode === 'ocr';
   const raw = path.join(workDir, 'raw'); await fsp.mkdir(raw);
-  const r = await run('pdftoppm', ['-r', String(dpi), '-jpeg', '-jpegopt', 'quality=95', '-f', '1', '-l', String(maxPages), input, path.join(raw, 'p')], { timeout: 240000, cwd: workDir });
-  if (r.code !== 0) throw Object.assign(new Error('pdftoppm failed: ' + r.stderr.slice(-300)), { tool: 'pdftoppm', r });
-  const files = (await fsp.readdir(raw)).filter(f => f.endsWith('.jpg')).sort();
-  if (!files.length) throw new Error('PDF me koi page nahi mila.');
+  const info = await capture('pdfinfo', [input]), pm = /Pages:\s+(\d+)/.exec(info), total = Math.min(pm ? +pm[1] : 1, maxPages);
+  if (!total) throw new Error('PDF me koi page nahi mila.');
+  /* har page me image ki asli resolution (dpi) dekho: usi par render karo, phir Lanczos se bada karo (poppler ka bilinear blur nahi) */
+  const nativeDpi = async pg => {
+    const t = await capture('pdfimages', ['-list', '-f', String(pg), '-l', String(pg), input]); let best = 0;
+    for (const ln of t.split('\n').slice(2)) { const c = ln.trim().split(/\s+/); const xp = +c[12]; if (Number.isFinite(xp) && xp > best) best = xp; }
+    return best;
+  };
+  const files = [];
+  for (let pg = 1; pg <= total; pg++) {
+    const nd = await nativeDpi(pg), useNative = nd >= 72 && nd < dpi * 0.92, rdpi = useNative ? Math.round(nd) : dpi;
+    const base = path.join(raw, 'p' + String(pg).padStart(4, '0'));
+    const r = await run('pdftoppm', ['-r', String(rdpi), '-jpeg', '-jpegopt', 'quality=97', '-f', String(pg), '-l', String(pg), '-singlefile', input, base], { timeout: 240000, cwd: workDir });
+    if (r.code !== 0) throw Object.assign(new Error('pdftoppm failed: ' + r.stderr.slice(-300)), { tool: 'pdftoppm', r });
+    if (useNative) {
+      const big = base + '.jpg', up = base + '_u.jpg';
+      const z = await run('convert', [big, '-filter', 'Lanczos', '-resize', (dpi / rdpi * 100).toFixed(2) + '%', '-quality', '97', up], { timeout: 120000, cwd: workDir });
+      if (z.code !== 0) throw Object.assign(new Error('convert failed: ' + z.stderr.slice(-300)), { tool: 'convert', r: z });
+      await fsp.rm(big, { force: true }); await fsp.rename(up, big);
+    }
+    files.push({ f: base + '.jpg', up: useNative });
+  }
   const done = [], outs = [];
   for (let i = 0; i < files.length; i++) {
     onProgress && onProgress(i + 1, files.length);
-    const src = path.join(raw, files[i]), n4 = String(i + 1).padStart(4, '0'), fl = path.join(workDir, 'f' + n4 + '.jpg'), th = path.join(workDir, 't' + n4 + '.pgm'), cl = path.join(workDir, 'c' + n4 + '.jpg');
+    const src = files[i].f, n4 = String(i + 1).padStart(4, '0'), fl = path.join(workDir, 'f' + n4 + '.jpg'), th = path.join(workDir, 't' + n4 + '.pgm'), cl = path.join(workDir, 'c' + n4 + '.jpg');
     const f1 = await run('convert', flattenArgs(src, fl, dpi), { timeout: 120000, cwd: workDir });
     if (f1.code !== 0) throw Object.assign(new Error('convert failed: ' + f1.stderr.slice(-300)), { tool: 'convert', r: f1 });
     await fsp.rm(src, { force: true });
@@ -105,7 +126,7 @@ async function enhancePdf({ input, workDir, mode, dpi, color, lang, maxPages, ru
     const f2 = await run('convert', [fl, '-colorspace', 'Gray', '-resize', '700x700', 'pgm:' + th], { timeout: 60000, cwd: workDir });
     if (f2.code === 0) { try { angle = estimateSkew(await fsp.readFile(th)); } catch (e) { angle = 0; } }
     await fsp.rm(th, { force: true });
-    const c = await run('convert', finishArgs(fl, cl, color, angle), { timeout: 120000, cwd: workDir });
+    const c = await run('convert', finishArgs(fl, cl, color, angle, files[i].up), { timeout: 120000, cwd: workDir });
     if (c.code !== 0) throw Object.assign(new Error('convert failed: ' + c.stderr.slice(-300)), { tool: 'convert', r: c });
     await fsp.rm(fl, { force: true });
     if (ocr) {
