@@ -435,12 +435,20 @@ function fileTool(cfg) {
       out.replaceChildren(); const results = [];
       const ctx = {
         status: t => status.textContent = t,
-        add: (name, blob, note) => {
+        add: (name, blob, note, opts) => {
           let n = name, k = 1; while (results.some(r => r.name === n)) n = name.replace(/(\.[^.]+)$/, '-' + (++k) + '$1');
-          results.push({ name: n, blob });
-          const row = h('div', { class: 'rrow' });
-          if (blob.type.startsWith('image/')) { const im = h('img', { class: 'thumb' }); im.src = URL.createObjectURL(blob); row.append(im); }
-          row.append(h('div', { class: 'rname' }, h('b', {}, n), h('small', {}, note || fmtSize(blob.size))), h('button', { class: 'btn sm', onclick: () => download(blob, n) }, 'Download'));
+          const rec = { name: n, blob }; results.push(rec);
+          const row = h('div', { class: 'rrow' }); let im = null;
+          if (blob.type.startsWith('image/')) { im = h('img', { class: 'thumb' }); im.src = URL.createObjectURL(blob); row.append(im); }
+          const sm = h('small', {}, note || fmtSize(blob.size));
+          const acts = h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, h('button', { class: 'btn sm', onclick: () => download(rec.blob, n) }, 'Download'));
+          if (opts && opts.brush) acts.prepend(h('button', {
+            class: 'btn sm', onclick: async () => {
+              const b = await brushEditor(opts.brush.canvas, opts.brush.bg);
+              if (b) { rec.blob = b; if (im) im.src = URL.createObjectURL(b); sm.textContent = (note || '') + ' | brush se saaf kiya'; }
+            }
+          }, '🖌️ Brush se saaf karo'));
+          row.append(h('div', { class: 'rname' }, h('b', {}, n), sm), acts);
           out.append(row);
         }
       };
@@ -898,6 +906,121 @@ function refineCutout(bmp, level, shrink) {
   return c;
 }
 
+function ccLabel(td, sw, sh) {
+  const lab = new Int32Array(sw * sh), sizes = [0], st = [];
+  for (let s0 = 0; s0 < sw * sh; s0++) {
+    if (lab[s0] || td[s0 * 4 + 3] <= 128) continue;
+    const id = sizes.length; let cnt = 0; st.push(s0); lab[s0] = id;
+    while (st.length) {
+      const p = st.pop(); cnt++; const x = p % sw, y = (p - x) / sw;
+      if (x > 0 && !lab[p - 1] && td[(p - 1) * 4 + 3] > 128) { lab[p - 1] = id; st.push(p - 1); }
+      if (x < sw - 1 && !lab[p + 1] && td[(p + 1) * 4 + 3] > 128) { lab[p + 1] = id; st.push(p + 1); }
+      if (y > 0 && !lab[p - sw] && td[(p - sw) * 4 + 3] > 128) { lab[p - sw] = id; st.push(p - sw); }
+      if (y < sh - 1 && !lab[p + sw] && td[(p + sw) * 4 + 3] > 128) { lab[p + sw] = id; st.push(p + sw); }
+    }
+    sizes.push(cnt);
+  }
+  return { lab, sizes };
+}
+/* cutout me bachi hui peeche ki cheez hatao: alag tukde, aur gale/jabde ke paas judi hui extra cheez */
+function tidyCutout(c) {
+  try {
+    const w = c.width, hh = c.height, g = c.getContext('2d', { willReadFrequently: true });
+    const k = Math.min(1, 360 / Math.max(w, hh)), sw = Math.max(1, Math.round(w * k)), sh = Math.max(1, Math.round(hh * k));
+    const t = document.createElement('canvas'); t.width = sw; t.height = sh;
+    const tg = t.getContext('2d', { willReadFrequently: true }); tg.drawImage(c, 0, 0, sw, sh);
+    const { lab, sizes } = ccLabel(tg.getImageData(0, 0, sw, sh).data, sw, sh);
+    const big = sizes.reduce((a, b) => Math.max(a, b), 0); if (!big) return c;
+    const keep = sizes.map(n => n >= big * .2);
+    const L = new Array(sh).fill(-1), R = new Array(sh).fill(-1);
+    for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) { const l = lab[y * sw + x]; if (l && keep[l]) { if (L[y] < 0) L[y] = x; R[y] = x; } }
+    /* sir, chehra aur gale ki jagah (personBox jaisa) */
+    const minW = Math.max(2, sw * .03); let top = -1, bot = -1;
+    for (let y = 0; y < sh; y++) if (L[y] >= 0 && R[y] - L[y] >= minW) { if (top < 0) top = y; bot = y; }
+    const cutL = new Array(sh).fill(-1), cutR = new Array(sh).fill(1e9), bandL = new Array(sh).fill(-1), bandR = new Array(sh).fill(1e9);
+    const im = g.getImageData(0, 0, w, hh), d = im.data; let skin = null;
+    if (top >= 0) {
+      const ph = bot - top + 1, lim = top + Math.max(4, Math.round(ph * .25));
+      let hw = 0, hl = sw, hr = 0;
+      for (let y = top; y <= Math.min(lim, bot); y++) if (L[y] >= 0) { const wd = R[y] - L[y]; if (wd > hw) { hw = wd; hl = L[y]; hr = R[y]; } }
+      const cx = (hl + hr) / 2, headH = Math.min(hw * 1.3, ph);
+      if (hw > 0 && ph > headH * 1.08) {
+        const sm = y => (L[y] < 0 ? -1 : Math.min(cx - L[y], R[y] - cx));
+        let ny = -1, nv = 1e9;
+        for (let y = Math.floor(top + .55 * headH); y <= Math.min(bot, Math.ceil(top + 1.1 * headH)); y++) { const v = sm(y); if (v > hw * .2 && v < nv) { nv = v; ny = y; } }
+        if (ny > 0) {
+          /* gale ke beech ka rang = skin color; usse alag rang ke dhabbe hatane ke liye */
+          let r = 0, gg = 0, bb = 0, n = 0;
+          for (let Y = Math.max(0, Math.floor((ny - 6) / k)); Y <= Math.min(hh - 1, Math.floor((ny + 6) / k)); Y += 2) for (let X = Math.floor((cx - .4 * nv) / k); X <= (cx + .4 * nv) / k; X += 2) { const i = (Y * w + X) * 4; if (d[i + 3] > 200) { r += d[i]; gg += d[i + 1]; bb += d[i + 2]; n++; } }
+          if (n > 20) skin = [r / n, gg / n, bb / n];
+          const y0 = Math.floor(top + .7 * headH); let y1 = ny + Math.ceil(.04 * headH);
+          /* kandhe shuru hone tak (jahan chhoti side tez chaudi hone lage) gale ka hissa maano */
+          for (let y = ny + 1; y <= Math.min(bot, ny + Math.ceil(.2 * headH)); y++) { const v = sm(y); if (v > nv * 1.3) break; y1 = y; }
+          y1 = Math.min(sh - 1, y1);
+          for (let y = y0; y <= y1; y++) {
+            if (L[y] < 0) continue;
+            const m = sm(y), a = Math.max(1.15 * m + 2, hw * .3), oR = R[y] - cx, oL = cx - L[y];
+            if (oR > a) cutR[y] = cx + a;
+            if (oL > a) cutL[y] = cx - a;
+            if (oR > m * 1.08 + 2) bandR[y] = cx + .85 * m;
+            if (oL > m * 1.08 + 2) bandL[y] = cx - .85 * m;
+          }
+        }
+      }
+    }
+    const far = i => { if (!skin) return false; const dr = d[i] - skin[0], dg = d[i + 1] - skin[1], db = d[i + 2] - skin[2]; return dr * dr + dg * dg + db * db > 6400; };
+    for (let Y = 0; Y < hh; Y++) {
+      const y = Math.min(sh - 1, Math.floor(Y * k)), cl = cutL[y], cr = cutR[y], bl = bandL[y], br = bandR[y];
+      for (let X = 0; X < w; X++) {
+        const i = (Y * w + X) * 4; if (!d[i + 3]) continue;
+        const x = Math.min(sw - 1, Math.floor(X * k)), l = lab[y * sw + x], xk = X * k;
+        if ((l && !keep[l]) || xk < cl || xk > cr || ((xk > br || xk < bl) && far(i))) d[i + 3] = 0;
+      }
+    }
+    g.putImageData(im, 0, 0);
+    /* cut ke baad bache chhote tukde (dhabbe) bhi hatao */
+    const t2 = tg; t2.clearRect(0, 0, sw, sh); t2.drawImage(c, 0, 0, sw, sh);
+    const r2 = ccLabel(t2.getImageData(0, 0, sw, sh).data, sw, sh), big2 = r2.sizes.reduce((a, b) => Math.max(a, b), 0);
+    if (big2) {
+      const im2 = g.getImageData(0, 0, w, hh), e = im2.data;
+      for (let Y = 0; Y < hh; Y++) { const y = Math.min(sh - 1, Math.floor(Y * k)); for (let X = 0; X < w; X++) { const i = (Y * w + X) * 4; if (!e[i + 3]) continue; const l = r2.lab[y * sw + Math.min(sw - 1, Math.floor(X * k))]; if (l && r2.sizes[l] < big2 * .2) e[i + 3] = 0; } }
+      g.putImageData(im2, 0, 0);
+    }
+  } catch (e) { console.warn('tidyCutout', e); }
+  return c;
+}
+
+/* result par ungli se mitao: jo bhi bacha ho, background color se dhak do */
+function brushEditor(src, bg) {
+  return new Promise(res => {
+    const w = src.width, hh = src.height, c = document.createElement('canvas'); c.width = w; c.height = hh;
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(src, 0, 0);
+    c.style.cssText = 'max-width:100%;max-height:58vh;touch-action:none;border:1px solid var(--line);border-radius:8px;cursor:crosshair;display:block;margin:0 auto';
+    const hist = []; let size = Math.max(6, Math.round(Math.max(w, hh) * .035)), last = null;
+    const lab = h('span', {}, 'Brush size: ' + size);
+    const rg = h('input', { type: 'range', min: 4, max: Math.round(Math.max(w, hh) * .15), value: size });
+    rg.oninput = () => { size = +rg.value; lab.textContent = 'Brush size: ' + size; };
+    const pt = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * w / r.width, (e.clientY - r.top) * hh / r.height]; };
+    const dot = (x, y) => { g.fillStyle = bg; g.beginPath(); g.arc(x, y, size / 2, 0, 7); g.fill(); };
+    c.onpointerdown = e => { e.preventDefault(); c.setPointerCapture(e.pointerId); hist.push(g.getImageData(0, 0, w, hh)); if (hist.length > 15) hist.shift(); last = pt(e); dot(last[0], last[1]); };
+    c.onpointermove = e => { if (!last) return; const p = pt(e); g.strokeStyle = bg; g.lineWidth = size; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(last[0], last[1]); g.lineTo(p[0], p[1]); g.stroke(); last = p; };
+    c.onpointerup = c.onpointercancel = () => { last = null; };
+    const prevOv = document.body.style.overflow; document.body.style.overflow = 'hidden';
+    const close = v => { ov.remove(); document.body.style.overflow = prevOv; res(v); };
+    const ov = h('div', { style: 'position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:12px' },
+      h('div', { style: 'background:var(--card);color:var(--ink);border-radius:16px;padding:14px;width:100%;max-width:560px;max-height:96vh;overflow:auto' },
+        h('div', { style: 'font-weight:700;margin-bottom:8px' }, '🖌️ Jo hissa bacha hai usse ungli se ghiso'),
+        c,
+        h('label', { style: 'display:block;margin-top:10px' }, lab, rg),
+        h('div', { class: 'actions', style: 'margin-top:10px;flex-wrap:wrap' },
+          h('button', { class: 'btn sm', onclick: () => { const s = hist.pop(); if (s) g.putImageData(s, 0, 0); } }, '↶ Undo'),
+          h('button', { class: 'btn sm', onclick: () => { hist.length = 0; g.clearRect(0, 0, w, hh); g.drawImage(src, 0, 0); } }, 'Reset'),
+          h('button', { class: 'btn sm', onclick: () => close(null) }, 'Cancel'),
+          h('button', { class: 'btn primary sm', onclick: async () => { const b = await new Promise(r => c.toBlob(r, 'image/jpeg', .95)); src.getContext('2d').drawImage(c, 0, 0); close(b); } }, '✓ Done'))));
+    document.body.append(ov);
+  });
+}
+
 /* ---------- image tools ---------- */
 const imgTool = (options, map, suffix) => fileTool({
   accept: 'image/*', multiple: true, hint: 'JPG, PNG, WebP, GIF, BMP', options, button: 'Start',
@@ -961,9 +1084,10 @@ add('passport-photo', 'image', 'Passport Photo Maker', '🪪', 'Photo me person 
   options: [
     { id: 'sz', label: 'Size', type: 'select', choices: PP_SIZES },
     { id: 'bg', label: 'Background color', type: 'color', value: '#ffffff' },
-    { id: 'ai', label: 'AI se background hatao aur person par focus karo', type: 'checkbox', value: true }
+    { id: 'ai', label: 'AI se background hatao aur person par focus karo', type: 'checkbox', value: true },
+    { id: 'tidy', label: 'Extra saaf: peeche ki bachi cheez hatao (lambe baal kandhe par hon to band karo)', type: 'checkbox', value: true }
   ],
-  note: 'AI mode me pehli baar model (40-80 MB) download hota hai, internet chahiye. Photo seedhi (front-facing) aur sir se kandhe tak saaf ho to best result aata hai. AI band karoge to sirf beech se crop hoga aur background nahi badlega. Official form ke liye size / rules ek baar check kar lena.',
+  note: 'AI mode me pehli baar model (40-80 MB) download hota hai, internet chahiye. Photo seedhi (front-facing) aur sir se kandhe tak saaf ho to best result aata hai. AI band karoge to sirf beech se crop hoga aur background nahi badlega. Result me kuch bacha ho to "Brush se saaf karo" dabake ungli se mita do. Official form ke liye size / rules ek baar check kar lena.',
   run: async (files, o, ctx) => {
     const [W, H] = o.sz.split('x').map(Number); let i = 0;
     for (const f of files) {
@@ -971,7 +1095,7 @@ add('passport-photo', 'image', 'Passport Photo Maker', '🪪', 'Photo me person 
       const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
       g.fillStyle = o.bg || '#fff'; g.fillRect(0, 0, W, H);
       let src = null, box = null;
-      if (o.ai) { src = refineCutout(await createImageBitmap(await cutout(f, ctx.status)), 1, 0); box = personBox(src); if (!box) throw new Error('Photo me person nahi mila. Saaf photo try karo ya AI band karke dekho.'); }
+      if (o.ai) { src = refineCutout(await createImageBitmap(await cutout(f, ctx.status)), 1, 0); if (o.tidy) tidyCutout(src); box = personBox(src); if (!box) throw new Error('Photo me person nahi mila. Saaf photo try karo ya AI band karke dekho.'); }
       if (box) {
         const L = passportLayout(box, W / H, src.width, src.height), k = W / L.cropW;
         g.drawImage(src, -L.left * k, -L.top * k, src.width * k, src.height * k);
@@ -981,7 +1105,7 @@ add('passport-photo', 'image', 'Passport Photo Maker', '🪪', 'Photo me person 
         g.drawImage(bmp, sx, sy, sw, sh, 0, 0, W, H);
       }
       const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .95));
-      ctx.add(baseName(f.name) + '-passport.jpg', blob, fmtSize(f.size) + ' → ' + fmtSize(blob.size) + ' (' + W + '×' + H + ')');
+      ctx.add(baseName(f.name) + '-passport.jpg', blob, fmtSize(f.size) + ' → ' + fmtSize(blob.size) + ' (' + W + '×' + H + ')', { brush: { canvas: c, bg: o.bg || '#fff' } });
     }
   }
 }));
