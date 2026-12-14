@@ -922,6 +922,35 @@ function ccLabel(td, sw, sh) {
   }
   return { lab, sizes };
 }
+/* chehre ke andar ke chhote chhed / aadhe-pardarshi dhabbe bharo (asli photo se rang lekar) */
+function fillHoles(c, orig) {
+  try {
+    const w = c.width, hh = c.height, g = c.getContext('2d', { willReadFrequently: true });
+    const k = Math.min(1, 360 / Math.max(w, hh)), sw = Math.max(1, Math.round(w * k)), sh = Math.max(1, Math.round(hh * k));
+    const t = document.createElement('canvas'); t.width = sw; t.height = sh; const tg = t.getContext('2d', { willReadFrequently: true }); tg.drawImage(c, 0, 0, sw, sh);
+    const td = tg.getImageData(0, 0, sw, sh).data, n = sw * sh, solid = new Uint8Array(n);
+    let area = 0; for (let i = 0; i < n; i++) if (td[i * 4 + 3] > 128) { solid[i] = 1; area++; }
+    if (!area) return c;
+    /* bahar ka transparent hissa (border se judaa) dhundo; baaki transparent = chhed */
+    const out = new Uint8Array(n), st = [];
+    const seed = i => { if (!solid[i] && !out[i]) { out[i] = 1; st.push(i); } };
+    for (let x = 0; x < sw; x++) { seed(x); seed((sh - 1) * sw + x); } for (let y = 0; y < sh; y++) { seed(y * sw); seed(y * sw + sw - 1); }
+    while (st.length) { const p = st.pop(), x = p % sw; if (x > 0) seed(p - 1); if (x < sw - 1) seed(p + 1); if (p >= sw) seed(p - sw); if (p < n - sw) seed(p + sw); }
+    const hole = new Uint8Array(n); let hn = 0; for (let i = 0; i < n; i++) if (!solid[i] && !out[i]) { hole[i] = 1; hn++; }
+    /* andar ka pakka hissa: mask ko 3 cell erode karo */
+    let core = solid;
+    for (let r = 0; r < 3; r++) { const nx = new Uint8Array(n); for (let y = 1; y < sh - 1; y++) for (let x = 1; x < sw - 1; x++) { const i = y * sw + x; nx[i] = core[i] && core[i - 1] && core[i + 1] && core[i - sw] && core[i + sw] ? 1 : 0; } core = nx; }
+    const o = document.createElement('canvas'); o.width = w; o.height = hh; const og = o.getContext('2d', { willReadFrequently: true }); og.drawImage(orig, 0, 0, w, hh);
+    const od = og.getImageData(0, 0, w, hh).data, im = g.getImageData(0, 0, w, hh), d = im.data;
+    for (let Y = 0; Y < hh; Y++) { const y = Math.min(sh - 1, Math.floor(Y * k)); for (let X = 0; X < w; X++) {
+      const i = (Y * w + X) * 4; if (d[i + 3] === 255) continue; const q = y * sw + Math.min(sw - 1, Math.floor(X * k));
+      if (core[q] || hole[q]) { if (d[i + 3] < 128) { d[i] = od[i]; d[i + 1] = od[i + 1]; d[i + 2] = od[i + 2]; } d[i + 3] = 255; }
+    } }
+    g.putImageData(im, 0, 0);
+  } catch (e) { console.warn('fillHoles', e); }
+  return c;
+}
+
 /* cutout me bachi hui peeche ki cheez hatao: alag tukde, aur gale/jabde ke paas judi hui extra cheez */
 function tidyCutout(c) {
   try {
@@ -963,21 +992,24 @@ function tidyCutout(c) {
           for (let y = y0; y <= y1; y++) {
             if (L[y] < 0) continue;
             const m = sm(y), a = Math.max(1.15 * m + 2, hw * .3), oR = R[y] - cx, oL = cx - L[y];
-            if (oR > a) cutR[y] = cx + a;
-            if (oL > a) cutL[y] = cx - a;
-            if (oR > m * 1.08 + 2) bandR[y] = cx + .85 * m;
-            if (oL > m * 1.08 + 2) bandL[y] = cx - .85 * m;
+            const big = Math.max(.1 * hw, 8);   /* thodi bahut asymmetry normal hai; sirf bada fark ho tabhi kaato */
+            if (oR > a && oR - m > big) cutR[y] = cx + a;
+            if (oL > a && oL - m > big) cutL[y] = cx - a;
+            if (oR - m > big) bandR[y] = cx + .85 * m;
+            if (oL - m > big) bandL[y] = cx - .85 * m;
           }
         }
       }
     }
     const dist = i => { if (!skin) return 1e9; const dr = d[i] - skin[0], dg = d[i + 1] - skin[1], db = d[i + 2] - skin[2]; return dr * dr + dg * dg + db * db; };
     /* gale wale cut sirf non-skin rang par: chehre ki skin kabhi nahi katni chahiye */
-    const hit = (X, Y, i) => { const y = Math.min(sh - 1, Math.floor(Y * k)), xk = X * k; return ((xk > cutR[y] || xk < cutL[y]) && dist(i) > 2500) || ((xk > bandR[y] || xk < bandL[y]) && dist(i) > 6400); };
+    const hit = (X, Y, i) => { const y = Math.min(sh - 1, Math.floor(Y * k)), xk = X * k; return ((xk > cutR[y] || xk < cutL[y]) && dist(i) > 6400) || ((xk > bandR[y] || xk < bandL[y]) && dist(i) > 6400); };
     let rem = 0, zone = 0, doNeck = !!skin;
     if (doNeck && zoneY0 >= 0) {
       for (let Y = Math.floor(zoneY0 / k); Y <= Math.min(hh - 1, Math.floor(zoneY1 / k)); Y++) for (let X = 0; X < w; X++) { const i = (Y * w + X) * 4; if (!d[i + 3]) continue; zone++; if (hit(X, Y, i)) rem++; }
-      if (rem > zone * .3) doNeck = false;
+      /* bahut kam hit = peeche koi cheez nahi, sirf shadow ke dhabbe: cut mat karo. bahut zyada hit = galat andaza: cut mat karo */
+      let area = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) area++;
+      if (rem > zone * .3 || rem < area * .008) doNeck = false;
     }
     for (let Y = 0; Y < hh; Y++) {
       const y = Math.min(sh - 1, Math.floor(Y * k));
@@ -1105,7 +1137,7 @@ add('passport-photo', 'image', 'Passport Photo Maker', '🪪', 'Photo me person 
       const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
       g.fillStyle = o.bg || '#fff'; g.fillRect(0, 0, W, H);
       let src = null, box = null;
-      if (o.ai) { src = refineCutout(await createImageBitmap(await cutout(f, ctx.status)), 1, 0); if (o.tidy) tidyCutout(src); box = personBox(src); if (!box) throw new Error('Photo me person nahi mila. Saaf photo try karo ya AI band karke dekho.'); }
+      if (o.ai) { src = refineCutout(await createImageBitmap(await cutout(f, ctx.status)), 1, 0); fillHoles(src, await createImageBitmap(f)); if (o.tidy) tidyCutout(src); box = personBox(src); if (!box) throw new Error('Photo me person nahi mila. Saaf photo try karo ya AI band karke dekho.'); }
       if (box) {
         const L = passportLayout(box, W / H, src.width, src.height), k = W / L.cropW;
         g.drawImage(src, -L.left * k, -L.top * k, src.width * k, src.height * k);
