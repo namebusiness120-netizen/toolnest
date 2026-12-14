@@ -938,12 +938,15 @@ function tidyCutout(c) {
     const minW = Math.max(2, sw * .03); let top = -1, bot = -1;
     for (let y = 0; y < sh; y++) if (L[y] >= 0 && R[y] - L[y] >= minW) { if (top < 0) top = y; bot = y; }
     const cutL = new Array(sh).fill(-1), cutR = new Array(sh).fill(1e9), bandL = new Array(sh).fill(-1), bandR = new Array(sh).fill(1e9);
-    const im = g.getImageData(0, 0, w, hh), d = im.data; let skin = null;
+    const im = g.getImageData(0, 0, w, hh), d = im.data; let skin = null, zoneY0 = -1, zoneY1 = -1;
     if (top >= 0) {
       const ph = bot - top + 1, lim = top + Math.max(4, Math.round(ph * .25));
       let hw = 0, hl = sw, hr = 0;
       for (let y = top; y <= Math.min(lim, bot); y++) if (L[y] >= 0) { const wd = R[y] - L[y]; if (wd > hw) { hw = wd; hl = L[y]; hr = R[y]; } }
-      const cx = (hl + hr) / 2, headH = Math.min(hw * 1.3, ph);
+      const headH = Math.min(hw * 1.3, ph); let cx = (hl + hr) / 2;
+      /* peeche ki cheez se bounding box bigad sakta hai, isliye chehre ki beech wali line rows ke median se nikalo */
+      const mids = []; for (let y = Math.floor(top + .45 * headH); y <= Math.min(bot, Math.ceil(top + .8 * headH)); y++) if (L[y] >= 0) mids.push((L[y] + R[y]) / 2);
+      if (mids.length > 5) { mids.sort((a, b) => a - b); cx = mids[mids.length >> 1]; }
       if (hw > 0 && ph > headH * 1.08) {
         const sm = y => (L[y] < 0 ? -1 : Math.min(cx - L[y], R[y] - cx));
         let ny = -1, nv = 1e9;
@@ -953,10 +956,10 @@ function tidyCutout(c) {
           let r = 0, gg = 0, bb = 0, n = 0;
           for (let Y = Math.max(0, Math.floor((ny - 6) / k)); Y <= Math.min(hh - 1, Math.floor((ny + 6) / k)); Y += 2) for (let X = Math.floor((cx - .4 * nv) / k); X <= (cx + .4 * nv) / k; X += 2) { const i = (Y * w + X) * 4; if (d[i + 3] > 200) { r += d[i]; gg += d[i + 1]; bb += d[i + 2]; n++; } }
           if (n > 20) skin = [r / n, gg / n, bb / n];
-          const y0 = Math.floor(top + .7 * headH); let y1 = ny + Math.ceil(.04 * headH);
+          const y0 = Math.floor(top + .7 * headH); zoneY0 = y0; let y1 = ny + Math.ceil(.04 * headH);
           /* kandhe shuru hone tak (jahan chhoti side tez chaudi hone lage) gale ka hissa maano */
           for (let y = ny + 1; y <= Math.min(bot, ny + Math.ceil(.2 * headH)); y++) { const v = sm(y); if (v > nv * 1.3) break; y1 = y; }
-          y1 = Math.min(sh - 1, y1);
+          y1 = Math.min(sh - 1, y1); zoneY1 = y1;
           for (let y = y0; y <= y1; y++) {
             if (L[y] < 0) continue;
             const m = sm(y), a = Math.max(1.15 * m + 2, hw * .3), oR = R[y] - cx, oL = cx - L[y];
@@ -968,13 +971,20 @@ function tidyCutout(c) {
         }
       }
     }
-    const far = i => { if (!skin) return false; const dr = d[i] - skin[0], dg = d[i + 1] - skin[1], db = d[i + 2] - skin[2]; return dr * dr + dg * dg + db * db > 6400; };
+    const dist = i => { if (!skin) return 1e9; const dr = d[i] - skin[0], dg = d[i + 1] - skin[1], db = d[i + 2] - skin[2]; return dr * dr + dg * dg + db * db; };
+    /* gale wale cut sirf non-skin rang par: chehre ki skin kabhi nahi katni chahiye */
+    const hit = (X, Y, i) => { const y = Math.min(sh - 1, Math.floor(Y * k)), xk = X * k; return ((xk > cutR[y] || xk < cutL[y]) && dist(i) > 2500) || ((xk > bandR[y] || xk < bandL[y]) && dist(i) > 6400); };
+    let rem = 0, zone = 0, doNeck = !!skin;
+    if (doNeck && zoneY0 >= 0) {
+      for (let Y = Math.floor(zoneY0 / k); Y <= Math.min(hh - 1, Math.floor(zoneY1 / k)); Y++) for (let X = 0; X < w; X++) { const i = (Y * w + X) * 4; if (!d[i + 3]) continue; zone++; if (hit(X, Y, i)) rem++; }
+      if (rem > zone * .3) doNeck = false;
+    }
     for (let Y = 0; Y < hh; Y++) {
-      const y = Math.min(sh - 1, Math.floor(Y * k)), cl = cutL[y], cr = cutR[y], bl = bandL[y], br = bandR[y];
+      const y = Math.min(sh - 1, Math.floor(Y * k));
       for (let X = 0; X < w; X++) {
         const i = (Y * w + X) * 4; if (!d[i + 3]) continue;
-        const x = Math.min(sw - 1, Math.floor(X * k)), l = lab[y * sw + x], xk = X * k;
-        if ((l && !keep[l]) || xk < cl || xk > cr || ((xk > br || xk < bl) && far(i))) d[i + 3] = 0;
+        const x = Math.min(sw - 1, Math.floor(X * k)), l = lab[y * sw + x];
+        if ((l && !keep[l]) || (doNeck && hit(X, Y, i))) d[i + 3] = 0;
       }
     }
     g.putImageData(im, 0, 0);
