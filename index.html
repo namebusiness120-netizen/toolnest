@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ToolNest - Free Online PDF, Image and File Tools</title>
-<meta name="description" content="ToolNest: free online PDF tools, image tools, converters, calculators and more. Merge, split, compress PDF, convert images, QR codes and temp mail. Files are processed in your browser.">
+<meta name="description" content="ToolNest: free online PDF tools, image tools, converters, calculators and more. Merge, split, compress PDF, convert images, QR codes and more. Files are processed in your browser.">
 <script>(function(){var t=null;try{t=localStorage.getItem('tn-theme')}catch(e){}if(!t){t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'}document.documentElement.setAttribute('data-theme',t)})();</script>
 <style>
 :root{--ink:#0e1330;--muted:#5b6485;--bg:#f6f7fc;--card:#fff;--line:#e6e9f5;--p:#5b4bff;--p2:#8a5cff;--shadow:0 10px 30px rgba(31,36,90,.08);--r:16px;
@@ -884,8 +884,80 @@ async function cutout(file, status) {
   return await _bgMod.removeBackground(file, { progress });
 }
 
+/* Photo pehle se transparent hai (jaise -nobg.png)? To AI dobara mat chalao: transparent hissa kaala dikhta hai,
+   aur AI kaale kapde / baal ko background samajh kar gayab kar deta hai, kinare par safed halo bhi aata hai. */
+async function isCutout(file) {
+  try {
+    if (!/png|webp|gif|avif/i.test(file.type)) return false;
+    const b = await createImageBitmap(file), k = Math.min(1, 256 / Math.max(b.width, b.height));
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(b.width * k)); c.height = Math.max(1, Math.round(b.height * k));
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0, c.width, c.height);
+    const d = g.getImageData(0, 0, c.width, c.height).data, n = c.width * c.height; let clear = 0, solid = 0;
+    for (let i = 3; i < d.length; i += 4) { if (d[i] < 20) clear++; else if (d[i] > 200) solid++; }
+    c.width = c.height = 0;
+    return clear > n * .05 && solid > n * .02;
+  } catch (e) { return false; }
+}
+/* cutout blob do: pehle se transparent ho to wahi, warna AI (+ insaan filter) */
+async function getCut(f, o, ctx) {
+  if (await isCutout(f)) {
+    ctx.status('Photo pehle se transparent hai, AI dobara nahi chalaya.');
+    if (f.type === 'image/png') return f;
+    const b = await createImageBitmap(f), c = document.createElement('canvas'); c.width = b.width; c.height = b.height; c.getContext('2d').drawImage(b, 0, 0);
+    return await new Promise(ok => c.toBlob(ok, 'image/png'));
+  }
+  let cut = await cutout(f, ctx.status);
+  if (o.person) cut = await personOnly(f, cut, ctx.status);
+  return cut;
+}
+
+/* doosra AI: sirf insaan (baal, skin, chehra, kapde) rakho; bag, parda jaisi bachi cheez hatao */
+const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+let _seg = null;
+async function personOnly(file, cut, status) {
+  try {
+    if (!_seg) {
+      status('Person detection model load ho raha hai...');
+      const { FilesetResolver, ImageSegmenter } = await import(MP + '/+esm');
+      _seg = await ImageSegmenter.createFromOptions(await FilesetResolver.forVisionTasks(MP + '/wasm'), {
+        baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite' },
+        runningMode: 'IMAGE', outputConfidenceMasks: true, outputCategoryMask: false
+      });
+    }
+    const orig = await createImageBitmap(file), k = Math.min(1, 512 / Math.max(orig.width, orig.height));
+    const small = document.createElement('canvas'); small.width = Math.round(orig.width * k); small.height = Math.round(orig.height * k);
+    small.getContext('2d').drawImage(orig, 0, 0, small.width, small.height);
+    const res = _seg.segment(small), masks = res.confidenceMasks, mw = masks[0].width, mh = masks[0].height;
+    const parts = [1, 2, 3, 4].map(i => masks[i].getAsFloat32Array()), n = mw * mh;
+    let on = new Uint8Array(n), count = 0;
+    for (let i = 0; i < n; i++) if (parts[0][i] + parts[1][i] + parts[2][i] + parts[3][i] > .5) { on[i] = 1; count++; }
+    res.close();
+    if (count < n * .04) return cut;                      /* insaan nahi (product photo): kuch mat kaato */
+    /* mask ko thoda phulao, taaki baal aur kinare na katen */
+    const r = Math.max(2, Math.round(Math.max(mw, mh) * .018));
+    for (const [step, len, lines, gap] of [[1, mw, mh, mw], [mw, mh, mw, 1]]) {
+      const out = new Uint8Array(n);
+      for (let l = 0; l < lines; l++) for (let i = 0; i < len; i++) if (on[l * gap + i * step])
+        for (let j = Math.max(0, i - r); j <= Math.min(len - 1, i + r); j++) out[l * gap + j * step] = 1;
+      on = out;
+    }
+    const m = document.createElement('canvas'); m.width = mw; m.height = mh;
+    const mg = m.getContext('2d'), im = mg.createImageData(mw, mh);
+    for (let i = 0; i < n; i++) im.data[i * 4 + 3] = on[i] ? 255 : 0;
+    mg.putImageData(im, 0, 0);
+    const bmp = await createImageBitmap(cut), c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+    const g = c.getContext('2d'); g.drawImage(bmp, 0, 0);
+    g.globalCompositeOperation = 'destination-in'; g.imageSmoothingQuality = 'high';
+    g.filter = 'blur(' + Math.max(1, Math.round(Math.max(c.width, c.height) / 500)) + 'px)';
+    g.drawImage(m, 0, 0, c.width, c.height);
+    return await new Promise(ok => c.toBlob(ok, 'image/png'));
+  } catch (e) {
+    console.warn('personOnly', e); toast('Person check nahi chala, normal result diya hai.'); return cut;
+  }
+}
+
 /* cutout ke kinare (edges) smooth karo aur halo / fringe kam karo. level 0-3, shrink 0-2 px jaisa */
-function refineCutout(bmp, level, shrink) {
+function refineCutout(bmp, level, shrink, clean) {
   const w = bmp.width, hh = bmp.height, c = document.createElement('canvas'); c.width = w; c.height = hh;
   const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bmp, 0, 0);
   if (!level && !shrink) return c;
@@ -902,8 +974,41 @@ function refineCutout(bmp, level, shrink) {
     a = (a - mid) * gain + 128; a = a < 0 ? 0 : a > 255 ? 255 : a;
     src.data[i + 3] = Math.min(a, src.data[i + 3] + (level ? 40 : 0));   /* zyada fail na ho */
   }
+  if (clean !== false && w * hh <= 40e6) { try { defringe(src, w, hh, Math.max(1, Math.round(sc * .9)), Math.min(120, Math.round(sc * 8) + 4)); } catch (e) { console.warn('defringe', e); } }
   g.putImageData(src, 0, 0); m.width = m.height = b.width = b.height = 0;
   return c;
+}
+
+/* kinare ka rang saaf karo: kinare ke aadhe-pardarshi / halo wale pixels ka rang, andar ke pakke pixels ke rang se bhar do.
+   (purane background ka safed / kaala asar rang me ghula hota hai, naye background par halo banata hai) */
+function defringe(img, w, hh, erode, reach) {
+  const d = img.data, n = w * hh; let st = new Uint8Array(n), nx = new Uint8Array(n);
+  for (let i = 0; i < n; i++) st[i] = d[i * 4 + 3] >= 245 ? 1 : 0;
+  for (let r = 0; r < erode; r++) {
+    nx.fill(0);
+    for (let y = 1; y < hh - 1; y++) for (let x = 1, i = y * w + 1; x < w - 1; x++, i++) if (st[i] && st[i - 1] && st[i + 1] && st[i - w] && st[i + w]) nx[i] = 1;
+    const t = st; st = nx; nx = t;
+  }
+  let q = new Int32Array(1 << 18), qt = 0, qh = 0;
+  const push = i => { if (qt === q.length) { const bq = new Int32Array(q.length * 2); bq.set(q); q = bq; } q[qt++] = i; };
+  const alive = i => d[i * 4 + 3] > 0;
+  for (let y = 1; y < hh - 1; y++) for (let x = 1, i = y * w + 1; x < w - 1; x++, i++) {
+    if (st[i] !== 1) continue;
+    if ((!st[i - 1] && alive(i - 1)) || (!st[i + 1] && alive(i + 1)) || (!st[i - w] && alive(i - w)) || (!st[i + w] && alive(i + w))) push(i);
+  }
+  const fill = j => {
+    const jx = j % w; let r = 0, g = 0, b = 0, c = 0;
+    const take = k => { if (st[k]) { r += d[k * 4]; g += d[k * 4 + 1]; b += d[k * 4 + 2]; c++; } };
+    if (jx > 0) take(j - 1); if (jx < w - 1) take(j + 1); if (j >= w) take(j - w); if (j < n - w) take(j + w);
+    if (c) { d[j * 4] = r / c; d[j * 4 + 1] = g / c; d[j * 4 + 2] = b / c; }
+  };
+  const lim = Math.min(250, erode + reach + 1);
+  while (qh < qt) {
+    const p = q[qh++], dp = st[p]; if (dp >= lim) continue;
+    const px = p % w, nb = [];
+    if (px > 0) nb.push(p - 1); if (px < w - 1) nb.push(p + 1); if (p >= w) nb.push(p - w); if (p < n - w) nb.push(p + w);
+    for (const j of nb) if (!st[j] && alive(j)) { fill(j); st[j] = dp + 1; push(j); }
+  }
 }
 
 function ccLabel(td, sw, sh) {
@@ -1161,12 +1266,13 @@ T[T.length - 1].note = 'Bahut badi photo me output ~20 megapixel par ruk jata ha
 
 add('bg-remover', 'image', 'Background Remover', '🪄', 'AI se image ka background hatao', fileTool({
   accept: 'image/*', multiple: true, hint: 'JPG, PNG, WebP', button: 'Remove background',
+  options: [{ id: 'person', label: 'Sirf insaan rakho (bag, parda hatao). Product ya pet photo ho to band karo', type: 'checkbox', value: true }],
   note: 'Beta: pehli baar AI model (lagbhag 40-80 MB) download hota hai, isliye wait karna padega. Output transparent PNG hota hai.',
   run: async (files, o, ctx) => {
     let i = 0;
     for (const f of files) {
       ctx.status('Image ' + (++i) + ' / ' + files.length + ': AI model load / process ho raha hai...');
-      const b = await cutout(f, ctx.status);
+      const b = await getCut(f, o, ctx);
       ctx.add(baseName(f.name) + '-nobg.png', b);
     }
   }
@@ -1175,24 +1281,27 @@ add('bg-remover', 'image', 'Background Remover', '🪄', 'AI se image ka backgro
 add('bg-changer', 'image', 'Background Changer', '🎨', 'Person ya product ka background badlo: color, gradient ya apni photo', fileTool({
   accept: 'image/*', multiple: true, hint: 'JPG, PNG, WebP', button: 'Background badlo',
   options: [
+    { id: 'person', label: 'Sirf insaan rakho (bag, parda hatao). Product ya pet photo ho to band karo', type: 'checkbox', value: true },
     { id: 'mode', label: 'Naya background', type: 'select', value: 'color', choices: [['color', 'Solid color'], ['grad', 'Gradient'], ['photo', 'Meri photo (neeche choose karo)'], ['none', 'Transparent (PNG)']] },
     { id: 'c1', label: 'Color / Gradient start', type: 'color', value: '#2f6bff' },
     { id: 'c2', label: 'Gradient end', type: 'color', value: '#9b5cff' },
     { id: 'edge', label: 'Kinare smooth (0 = original)', type: 'range', min: 0, max: 3, value: 1 },
     { id: 'shrink', label: 'Kinare ka halo kam karo (0-2)', type: 'range', min: 0, max: 2, value: 0 },
+    { id: 'clean', label: 'Kinare ke rang se purane background ka asar hatao (safed / kaala halo)', type: 'checkbox', value: true },
     { id: 'fmt', label: 'Output', type: 'select', choices: [['image/png', 'PNG (best quality)'], ['image/jpeg', 'JPG (chhoti file)']] }
   ],
   extra: () => {
     const f = h('input', { type: 'file', accept: 'image/*' });
     return { el: h('label', {}, 'Background photo (sirf "Meri photo" me)', f), get: () => f.files[0] || null };
   },
-  note: 'Pehli baar AI model (40-80 MB) download hota hai. Photo jitni saaf ho, result utna accha. Baal ke kinare par halo dikhe to "halo kam karo" badhao. Kinare bahut kate lage to smooth kam karo.',
+  note: 'Pehli baar AI model (40-80 MB) download hota hai. Photo jitni saaf ho, result utna accha. Agar photo pehle se transparent PNG hai (jaise -nobg.png), to AI dobara nahi chalta, sidha naya background lagta hai. Baal ke kinare par halo dikhe to "halo kam karo" badhao. Kinare bahut kate lage to smooth kam karo.',
   run: async (files, o, ctx) => {
     if (o.mode === 'photo' && !o.extra) throw new Error('"Meri photo" chuna hai, background photo bhi choose karo.');
     const bgBmp = o.mode === 'photo' ? await createImageBitmap(o.extra) : null; let i = 0;
     for (const f of files) {
       ctx.status('Photo ' + (++i) + ' / ' + files.length + ': AI process ho raha hai...');
-      const fg = refineCutout(await createImageBitmap(await cutout(f, ctx.status)), +o.edge, +o.shrink);
+      const cut = await getCut(f, o, ctx);
+      const fg = refineCutout(await createImageBitmap(cut), +o.edge, +o.shrink, o.clean);
       const W = fg.width, H = fg.height, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
       const jpg = o.fmt === 'image/jpeg' && o.mode !== 'none';
       if (o.mode === 'color') { g.fillStyle = o.c1; g.fillRect(0, 0, W, H); }
@@ -1491,38 +1600,6 @@ add('gst-calculator', 'text', 'GST Calculator', '🧾', 'GST add ya remove karo'
   compute: o => { const a = o.a, r = +o.r; if (!(a > 0)) return 'Amount daalo.'; let base, gst, tot; if (o.t === 'add') { base = a; gst = a * r / 100; tot = a + gst; } else { tot = a; base = a / (1 + r / 100); gst = tot - base; } return 'Base amount: ' + inr(base) + '<br>GST (' + r + '%): ' + inr(gst) + ' (CGST / SGST: ' + inr(gst / 2) + ' each)<br>Total: <b>' + inr(tot) + '</b>'; }
 }));
 
-add('temp-mail', 'text', 'Temp Mail', '📧', 'Temporary email address, spam se bacho', root => {
-  let token = null, timer = null, base = 'https://api.mail.tm';
-  const api = async (p, opt) => { const r = await fetch(base + p, opt); if (!r.ok) throw new Error('Server error ' + r.status); return r.status === 204 ? null : r.json(); };
-  const rnd = n => { const a = new Uint8Array(n); crypto.getRandomValues(a); return [...a].map(v => 'abcdefghijklmnopqrstuvwxyz0123456789'[v % 36]).join(''); };
-  const addr = h('div', { class: 'box mono', style: 'font-size:1.1rem;display:none' }), list = h('div', {}), view = h('div', {}), err = h('div', { class: 'err', style: 'display:none' });
-  const auth = () => ({ headers: { Authorization: 'Bearer ' + token } });
-  const refresh = async () => {
-    if (!token) return;
-    try {
-      const l = (await api('/messages', auth()))['hydra:member'];
-      list.replaceChildren(h('h3', {}, 'Inbox (' + l.length + ')'), ...(l.length ? l.map(m => h('div', { class: 'mail', onclick: async () => { const d = await api('/messages/' + m.id, auth()); view.replaceChildren(h('h3', {}, d.subject || '(no subject)'), h('div', { class: 'note' }, 'From: ' + (d.from && d.from.address)), h('pre', { class: 'body' }, d.text || '(Is mail me sirf HTML content hai)')); } }, h('b', {}, m.subject || '(no subject)'), h('div', { class: 'note', style: 'margin:2px 0 0' }, (m.from && m.from.address) + ' - ' + (m.intro || '')))) : [h('div', { class: 'note' }, 'Abhi koi mail nahi aayi. Har 10 second me auto refresh hota hai.')]));
-    } catch (e) { }
-  };
-  const make = async () => {
-    err.style.display = 'none'; clearInterval(timer);
-    const bases = ['https://api.mail.tm', 'https://api.mail.gw']; let lastErr = null;
-    for (const b of bases) {
-    base = b;
-    try {
-      const dom = (await api('/domains'))['hydra:member'][0].domain, address = rnd(10) + '@' + dom, pw = rnd(16), j = { 'Content-Type': 'application/json' };
-      await api('/accounts', { method: 'POST', headers: j, body: JSON.stringify({ address, password: pw }) });
-      token = (await api('/token', { method: 'POST', headers: j, body: JSON.stringify({ address, password: pw }) })).token;
-      addr.style.display = 'block'; addr.replaceChildren(address, ' ', h('button', { class: 'btn sm', onclick: () => { navigator.clipboard.writeText(address); toast('Copied'); } }, 'Copy')); view.replaceChildren(); await refresh(); timer = setInterval(refresh, 10000);
-      return;
-    } catch (e) { lastErr = e; }
-    }
-    err.style.display = 'block'; err.textContent = 'Temp mail service abhi available nahi hai (' + (lastErr && lastErr.message) + '). Dono servers try kiye. Website link (Netlify) se kholo, saved file se aksar network block hota hai. Thodi der baad bhi try kar sakte ho.';
-  };
-  root.append(h('div', { class: 'actions', style: 'margin-top:0' }, h('button', { class: 'btn primary', onclick: make }, 'Naya temp email banao'), h('button', { class: 'btn', onclick: refresh }, 'Refresh')), err, addr, list, view,
-    h('div', { class: 'note' }, 'Is address ko bank, sarkari ya zaroori accounts ke liye use mat karo. Ye temporary hai aur kabhi bhi band ho sakta hai. Service mail.tm / mail.gw ki API par chalti hai.'));
-  return () => clearInterval(timer);
-});
 add('url-shortener', 'text', 'URL Shortener', '🔗', 'Lamba link chhota banao', root => {
   const inp = h('input', { type: 'url', placeholder: 'https://example.com/bahut/lamba/link', autocomplete: 'off' });
   const status = h('div', { class: 'status' }), res = h('div', { class: 'results' });
@@ -1761,7 +1838,7 @@ function renderHome() {
   const why = h('section', { class: 'blk', style: 'padding-top:0' }, h('div', { class: 'wrap' }, h('div', { class: 'sec-h' }, h('h2', {}, 'ToolNest kyun?')),
     h('div', { class: 'three' }, [['🛡️', 'Privacy first', 'PDF, image aur zip tools aapke browser me chalte hain. Files kisi server par upload nahi hoti.'], ['🧰', 'Ek hi jagah sab kuch', 'PDF, image, converters, calculators aur utilities ke liye alag alag sites nahi chahiye.'], ['🆓', 'Bilkul free', 'Na signup, na subscription, na download par paise.']].map(([e, t, d]) => h('div', { class: 'why' }, h('div', { class: 'e' }, e), h('h3', {}, t), h('p', {}, d))))));
   const faq = h('section', { class: 'blk', style: 'padding-top:0' }, h('div', { class: 'wrap' }, h('div', { class: 'sec-h' }, h('h2', {}, 'Aksar pooche jaane wale sawal')),
-    ...[['Kya ye sach me free hai?', 'Haan. Sabhi available tools free hain aur signup ki zarurat nahi.'], ['Meri files safe hain?', 'PDF, image, audio aur zip tools aapke device par hi chalte hain, isliye files upload nahi hoti. Sirf Word/Excel/PPT to PDF, PDF password, Video Compressor, GIF Maker, URL Shortener aur server wala Compress PDF file ko server par bhejte hain; processing ke baad file server se delete ho jati hai. Kuch features (currency rates, temp mail, OCR language data, AI background model) internet se data mangwate hain.'], ['Kitni badi file chal sakti hai?', 'Limit aapke device ki memory par depend karti hai. Bahut badi files (500 MB+) par browser slow ya fail ho sakta hai.'], ['PDF to Word me layout kyu nahi aata?', 'Ye basic text extraction hai. Tables, images aur exact layout ke liye alag server wala converter chahiye, jo aage add kiya ja sakta hai. Tables ke liye PDF to Excel tool use karo.'], ['Compress PDF me text select kyu nahi hota?', 'Browser method me pages ko image bana kar dobara PDF banaya jata hai, isse text select nahi hota. Server method (default) me text select hota rahta hai.']].map(([q, a]) => h('details', {}, h('summary', {}, q), h('p', {}, a)))));
+    ...[['Kya ye sach me free hai?', 'Haan. Sabhi available tools free hain aur signup ki zarurat nahi.'], ['Meri files safe hain?', 'PDF, image, audio aur zip tools aapke device par hi chalte hain, isliye files upload nahi hoti. Sirf Word/Excel/PPT to PDF, PDF password, Video Compressor, GIF Maker, URL Shortener aur server wala Compress PDF file ko server par bhejte hain; processing ke baad file server se delete ho jati hai. Kuch features (currency rates, OCR language data, AI background model) internet se data mangwate hain.'], ['Kitni badi file chal sakti hai?', 'Limit aapke device ki memory par depend karti hai. Bahut badi files (500 MB+) par browser slow ya fail ho sakta hai.'], ['PDF to Word me layout kyu nahi aata?', 'Ye basic text extraction hai. Tables, images aur exact layout ke liye alag server wala converter chahiye, jo aage add kiya ja sakta hai. Tables ke liye PDF to Excel tool use karo.'], ['Compress PDF me text select kyu nahi hota?', 'Browser method me pages ko image bana kar dobara PDF banaya jata hai, isse text select nahi hota. Server method (default) me text select hota rahta hai.']].map(([q, a]) => h('details', {}, h('summary', {}, q), h('p', {}, a)))));
   app.replaceChildren(hero, toolsSec, how, why, faq);
 }
 
