@@ -68,13 +68,14 @@ const TOOL_CHECKS = {
   ffmpeg: ['ffmpeg', ['-version']],
   pdftoppm: ['pdftoppm', ['-v']],
   convert: ['convert', ['-version']],
-  tesseract: ['tesseract', ['--version']]
+  tesseract: ['tesseract', ['--version']],
+  pdfconv: [process.env.PYTHON_BIN || 'python3', ['-c', 'import pdfplumber, docx, openpyxl']]
 };
 function toolStatus() {
   const out = {};
   for (const [name, [cmd, args]] of Object.entries(TOOL_CHECKS)) {
     const r = spawnSync(cmd, args, { stdio: 'ignore', timeout: 15000 });
-    out[name] = !r.error;
+    out[name] = !r.error && (name !== 'pdfconv' || r.status === 0);
   }
   return out;
 }
@@ -84,7 +85,7 @@ function needTool(name) {
     if (toolOk.has(name)) return next();
     const [cmd, args] = TOOL_CHECKS[name];
     const r = spawnSync(cmd, args, { stdio: 'ignore', timeout: 15000 });
-    if (r.error) return next(new HttpError(501, 'Is server par "' + cmd + '" install nahi hai. README me setup steps dekho.'));
+    if (r.error || (name === 'pdfconv' && r.status !== 0)) return next(new HttpError(501, 'Is server par "' + name + '" install nahi hai. README me setup steps dekho.'));
     toolOk.add(name);
     next();
   };
@@ -208,6 +209,26 @@ app.post('/api/office-to-pdf', heavyLimit, needTool('soffice'), newJob, uploader
   });
   sendResult(res, path.join(dir, 'input.pdf'), 'application/pdf');
 }));
+
+/* ---------- PDF -> Word / Excel (server/convert.py) ---------- */
+const CONVERT = {
+  word: ['docx', 'out.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+  excel: ['xlsx', 'out.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']
+};
+for (const [kind, [mode, name, type]] of Object.entries(CONVERT)) {
+  app.post('/api/pdf-to-' + kind, heavyLimit, needTool('pdfconv'), newJob, uploader(['.pdf'], 30), wrap(async (req, res) => {
+    const out = path.join(req.jobDir, name);
+    const args = [path.join(__dirname, 'convert.py'), mode, req.file.path, out];
+    if (req.body.mode === 'pages') args.push('--per-page');
+    await officeQueue.run(async () => {
+      const r = await run(process.env.PYTHON_BIN || 'python3', args, { timeout: 180000, cwd: req.jobDir });
+      if (r.code === 2) throw new HttpError(422, 'Is PDF me text nahi mila. Ye scanned lagti hai, pehle PDF Enhancer (OCR) use karo.');
+      if (r.code === 3) throw new HttpError(413, 'PDF me 100 se zyada pages hain. Pehle split karo.');
+      if (r.code !== 0 || !(await exists(out))) throw fail('convert.py', r);
+    });
+    sendResult(res, out, type);
+  }));
+}
 
 /* ---------- PDF lock / unlock ---------- */
 function readPassword(req, { required }) {

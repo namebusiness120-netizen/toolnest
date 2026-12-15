@@ -757,8 +757,13 @@ add('sign-pdf', 'pdf', 'Sign PDF', '✍️', 'Apna signature draw karke PDF par 
 }));
 
 add('pdf-to-word', 'pdf', 'PDF to Word', '📝', 'PDF ka text Word (.doc) me nikalo', fileTool({
-  ...PDF, button: 'Convert', note: 'Basic converter hai: sirf text aata hai, original layout, tables aur images nahi. Scanned PDF ke liye pehle OCR tool use karo.',
+  ...PDF, button: 'Convert', note: SERVER_NOTE + ' Headings, bold/italic, lists, tables aur images banaye rakhne ki koshish hoti hai, par bahut design wali PDF me farak aayega. Scanned PDF ke liye pehle OCR tool use karo. Server na mile to sirf text wala basic converter chalta hai.',
   run: async (files, o, ctx) => {
+    try {
+      const b = await apiPost('/api/pdf-to-word', {}, files[0], ctx, 'Word');
+      ctx.add(baseName(files[0].name) + '.docx', b, fmtSize(files[0].size) + ' → ' + fmtSize(b.size));
+      return;
+    } catch (e) { if (!e.fallback) throw e; toast('Server nahi mila: basic (sirf text) converter chala.'); }
     const doc = await pdfjsDoc(files[0]), esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); let body = '', any = false;
     for (let i = 1; i <= doc.numPages; i++) {
       ctx.status('Page ' + i + ' / ' + doc.numPages + '...'); const tc = await (await doc.getPage(i)).getTextContent(); let lines = [], cur = '', lastY = null;
@@ -806,8 +811,13 @@ add('ppt-to-pdf', 'pdf', 'PPT to PDF', '📙', 'PowerPoint ko PDF me badlo', off
 add('pdf-to-excel', 'pdf', 'PDF to Excel', '📊', 'PDF ki table Excel (.xlsx) me nikalo', fileTool({
   ...PDF, button: 'Convert',
   options: [{ id: 'mode', label: 'Sheet kaise bane', type: 'select', choices: [['one', 'Sab pages ek sheet me'], ['pages', 'Har page ki alag sheet']], value: 'one' }],
-  note: 'Text wali PDF (Word, Excel ya software se bani) ki saaf tables sahi aati hain, numbers Excel me number ban jate hain. Scanned PDF me text nahi hota, uske liye pehle OCR tool use karo. Complex ya merged-cell tables aur cell ke andar wrap hui lambi line alag row me aa sakti hai, isliye result check kar lena. File aapke device par hi process hoti hai.',
+  note: SERVER_NOTE + ' Text wali PDF (Word, Excel ya software se bani) ki saaf tables sahi aati hain, numbers Excel me number ban jate hain. Scanned PDF me text nahi hota, uske liye pehle OCR tool use karo. Complex ya merged-cell tables aur cell ke andar wrap hui lambi line alag row me aa sakti hai, isliye result check kar lena. Server na mile to basic converter aapke device par chalta hai.',
   run: async (files, o, ctx) => {
+    try {
+      const b = await apiPost('/api/pdf-to-excel', { mode: o.mode }, files[0], ctx, 'Excel');
+      ctx.add(baseName(files[0].name) + '.xlsx', b, fmtSize(files[0].size) + ' → ' + fmtSize(b.size));
+      return;
+    } catch (e) { if (!e.fallback) throw e; toast('Server nahi mila: basic converter chala.'); }
     await loadLib('jszip'); const f = files[0], doc = await pdfjsDoc(f), pages = [];
     for (let i = 1; i <= doc.numPages; i++) {
       ctx.status('Page ' + i + ' / ' + doc.numPages + '...');

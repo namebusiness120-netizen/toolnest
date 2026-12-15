@@ -11,12 +11,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       libreoffice-writer libreoffice-calc libreoffice-impress \
       qpdf ghostscript ffmpeg poppler-utils imagemagick tesseract-ocr tesseract-ocr-eng tesseract-ocr-hin \
       fonts-liberation fonts-dejavu-core fonts-noto-core \
+      fonts-crosextra-carlito fonts-crosextra-caladea \
+      python3 python3-pip \
       ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 COPY --from=deps /app/server/node_modules ./server/node_modules
 COPY server/ ./server/
+RUN pip3 install --no-cache-dir --break-system-packages -r server/requirements.txt
 COPY index.html ./index.html
 
 # SQLite file for the URL shortener lives here. Mount a volume on /data to keep links across deploys.
