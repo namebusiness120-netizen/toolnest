@@ -2,3 +2,6 @@ node_modules/
 server/data/
 *.zip
 .env
+android-app/node_modules/
+android-app/android/
+android-app/www/
