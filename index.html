@@ -3,6 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#4f46e5">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
 <title>ToolNest - Free Online PDF, Image and File Tools</title>
 <meta name="description" content="ToolNest: free online PDF tools, image tools, converters, calculators and more. Merge, split, compress PDF, convert images, QR codes and more. Files are processed in your browser.">
 <script>(function(){var t=null;try{t=localStorage.getItem('tn-theme')}catch(e){}if(!t){t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'}document.documentElement.setAttribute('data-theme',t)})();</script>
@@ -175,6 +179,7 @@ img,canvas,video{max-width:100%}
 @media(hover:none){a.card:hover{transform:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
+<script>if('serviceWorker' in navigator&&location.protocol==='https:'){addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){})})}</script>
 </head>
 <body>
 <header class="top"><div class="wrap bar">
