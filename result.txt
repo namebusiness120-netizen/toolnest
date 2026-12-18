@@ -1,0 +1,6 @@
+Warning: failed to launch javaldx - java may not function correctly
+Word: 200
+Excel: 200
+Word to PDF: 200
+Word tables: 1
+RESULT: PASS
